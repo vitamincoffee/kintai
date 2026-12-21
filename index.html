@@ -1,0 +1,675 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>勤怠アプリ</title>
+<style>
+  :root {
+    /* モノクロ基調 ＋ アクセントにビタミンカラーの黄緑 */
+    --bg: #f4f4f4; --card: #fff; --ink: #111; --sub: #6b6b6b; --line: #e2e2e2;
+    --brand: #111; --brand-2: #444; --accent: #a6ce39; --accent-ink: #111; --accent-soft: #eef6d6; --accent-dark: #5b7a0e;
+    --warn: #555; --danger: #c0392b; --muted: #9a9a9a;
+    --radius: 14px; --shadow: 0 1px 2px rgba(0,0,0,.05), 0 4px 14px rgba(0,0,0,.06);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans JP", "Yu Gothic UI", sans-serif;
+    font-size: 15px; line-height: 1.55; -webkit-tap-highlight-color: transparent; }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  .wrap { max-width: 560px; margin: 0 auto; padding: 16px 16px 96px; }
+  header.top { position: sticky; top: 0; z-index: 5; background: rgba(244,244,244,.92); backdrop-filter: blur(8px);
+    border-bottom: 1px solid var(--line); }
+  header.top .in { max-width: 560px; margin: 0 auto; padding: 10px 16px; display: flex; align-items: center; gap: 10px; }
+  header.top .who { flex: 1; min-width: 0; }
+  header.top .who b { display: block; font-size: 15px; }
+  header.top .who small { color: var(--sub); font-size: 12px; }
+  .link { background: none; border: 0; color: var(--ink); text-decoration: underline; text-decoration-color: var(--accent); text-underline-offset: 3px; padding: 6px 8px; cursor: pointer; font-size: 13px; }
+  h2 { font-size: 17px; margin: 22px 0 10px; }
+  h3 { font-size: 15px; margin: 18px 0 8px; }
+  .card { background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow); padding: 16px; margin-bottom: 14px; }
+  .muted { color: var(--sub); font-size: 13px; }
+  .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .grow { flex: 1; }
+  label.f { display: block; font-size: 13px; color: var(--sub); margin: 12px 0 4px; }
+  input[type=text], input[type=password], input[type=date], input[type=time], input[type=month], input[type=tel], select, textarea {
+    width: 100%; padding: 11px 12px; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
+  textarea { min-height: 72px; resize: vertical; }
+  input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent); border-color: var(--brand); }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 0; border-radius: 12px;
+    padding: 12px 16px; background: var(--brand); color: #fff; font-weight: 600; cursor: pointer; }
+  .btn.block { width: 100%; }
+  .btn.ghost { background: #e9e9e9; color: var(--ink); }
+  .btn.green { background: var(--accent); color: var(--accent-ink); }
+  .btn.red { background: var(--danger); }
+  .btn.sm { padding: 7px 12px; font-size: 13px; border-radius: 9px; }
+  .btn:disabled { opacity: .45; cursor: default; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip { border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: 8px 14px; cursor: pointer; font-size: 14px; }
+  .chip.on { background: var(--brand); border-color: var(--brand); color: #fff; }
+  /* 打刻 */
+  .clock { text-align: center; padding: 18px 0 6px; }
+  .clock .d { color: var(--sub); font-size: 14px; }
+  .clock .t { font-size: 56px; font-weight: 700; letter-spacing: 1px; font-variant-numeric: tabular-nums; line-height: 1.1; }
+  .clock .t span { font-size: 24px; color: var(--muted); font-weight: 500; }
+  .state { display: flex; justify-content: center; margin: 8px 0 18px; }
+  .pill { display: inline-flex; gap: 6px; align-items: center; border-radius: 999px; padding: 5px 12px; font-size: 13px; font-weight: 600; background: #eee; color: #555; }
+  .pill.s-勤務中 { background: var(--accent); color: var(--accent-ink); }
+  .pill.s-休憩中 { background: #e4e4e4; color: #333; }
+  .pill.s-退勤済 { background: #ececec; color: var(--sub); }
+  .pbtns { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .pbtn { border: 0; border-radius: 18px; padding: 22px 10px; font-size: 20px; font-weight: 700; color: #fff; cursor: pointer; box-shadow: var(--shadow); }
+  .pbtn small { display: block; font-size: 12px; font-weight: 500; opacity: .85; }
+  .pbtn.in { background: var(--accent); color: var(--accent-ink); grid-column: span 2; padding: 26px 10px; font-size: 24px; }
+  .pbtn.out { background: var(--brand); }
+  .pbtn.br { background: #fff; color: var(--ink); border: 2px solid var(--ink); }
+  .pbtn.full { grid-column: span 2; }
+  .tl { list-style: none; padding: 0; margin: 0; }
+  .tl li { display: flex; justify-content: space-between; padding: 9px 0; border-bottom: 1px dashed var(--line); font-size: 14px; }
+  .tl li:last-child { border-bottom: 0; }
+  /* バッジ・一覧 */
+  .badge { display: inline-block; border-radius: 6px; padding: 1px 8px; font-size: 12px; font-weight: 600; background: #eee; color: #555; white-space: nowrap; }
+  .b-承認待ち { background: #ececec; color: #333; }
+  .b-承認済 { background: var(--accent); color: var(--accent-ink); }
+  .b-却下, .b-反映エラー { background: #f8e3e0; color: var(--danger); }
+  .b-取消 { background: #f1f1f1; color: var(--muted); }
+  .item { padding: 12px 0; border-bottom: 1px solid var(--line); }
+  .item:last-child { border-bottom: 0; }
+  .item .t1 { display: flex; gap: 8px; align-items: center; justify-content: space-between; }
+  .kv { font-size: 13px; color: var(--sub); margin-top: 4px; }
+  .big { font-size: 34px; font-weight: 700; }
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; text-align: center; }
+  .stats div small { display: block; color: var(--sub); font-size: 12px; }
+  .stats div b { font-size: 20px; }
+  table.t { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+  table.t th, table.t td { padding: 7px 4px; border-bottom: 1px solid var(--line); text-align: left; }
+  table.t th { color: var(--sub); font-weight: 500; font-size: 12px; }
+  .warn { color: var(--danger); }
+  .opt { display: flex; gap: 10px; align-items: center; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; margin-bottom: 8px; cursor: pointer; background: #fff; }
+  .opt.on { border-color: var(--brand); background: var(--accent-soft); }
+  /* ナビ */
+  nav.tabs { position: fixed; left: 0; right: 0; bottom: 0; background: #fff; border-top: 1px solid var(--line); z-index: 5;
+    padding-bottom: env(safe-area-inset-bottom); }
+  nav.tabs .in { max-width: 560px; margin: 0 auto; display: flex; }
+  nav.tabs button { flex: 1; border: 0; background: none; padding: 9px 2px 8px; font-size: 11px; color: var(--muted); cursor: pointer; position: relative; }
+  nav.tabs button .ic { display: flex; justify-content: center; height: 24px; margin-bottom: 1px; }
+  nav.tabs button.on { color: var(--ink); font-weight: 700; }
+  nav.tabs button.on::before { content: ''; position: absolute; top: 0; left: 28%; right: 28%; height: 3px; border-radius: 0 0 3px 3px; background: var(--accent); }
+  nav.tabs .dot { position: absolute; top: 5px; right: calc(50% - 18px); background: var(--accent); color: var(--accent-ink); font-weight: 700; border-radius: 9px; font-size: 10px; padding: 0 5px; }
+  .toast { position: fixed; left: 50%; bottom: 90px; transform: translateX(-50%); background: #111; color: #fff; padding: 11px 18px;
+    border-radius: 12px; font-size: 14px; z-index: 20; max-width: 90vw; box-shadow: var(--shadow); opacity: 0; transition: opacity .2s; pointer-events: none; }
+  .toast.show { opacity: 1; }
+  .toast.err { background: var(--danger); }
+  .loading { position: fixed; inset: 0; background: rgba(244,244,244,.6); display: none; align-items: center; justify-content: center; z-index: 30; }
+  .loading.show { display: flex; }
+  .spin { width: 34px; height: 34px; border: 3px solid #e2e2e2; border-top-color: var(--accent); border-radius: 50%; animation: sp 0.8s linear infinite; }
+  @keyframes sp { to { transform: rotate(360deg); } }
+  .login { max-width: 380px; margin: 9vh auto 0; }
+  .logo { text-align: center; margin-bottom: 18px; }
+  .logo b { font-size: 22px; display: block; }
+  .logo b::after { content: ''; display: block; width: 36px; height: 4px; border-radius: 2px; background: var(--accent); margin: 8px auto 6px; }
+  details.sec { background: #fff; border-radius: var(--radius); box-shadow: var(--shadow); margin-bottom: 12px; }
+  details.sec > summary { padding: 14px 16px; cursor: pointer; font-weight: 700; list-style: none; display: flex; justify-content: space-between; }
+  details.sec > summary::after { content: '▾'; color: var(--muted); }
+  details.sec[open] > summary::after { content: '▴'; }
+  details.sec > .body { padding: 0 16px 16px; }
+  .modal { position: fixed; inset: 0; background: rgba(0,0,0,.4); display: flex; align-items: flex-end; justify-content: center; z-index: 25; }
+  .modal .sheet { background: #fff; width: 100%; max-width: 560px; max-height: 92vh; overflow: auto; border-radius: 18px 18px 0 0; padding: 18px 16px 28px; }
+  pre.prev { white-space: pre-wrap; background: #f7f7f7; border: 1px solid var(--line); border-radius: 10px; padding: 12px; font-size: 12px; max-height: 360px; overflow: auto; }
+  .ok { color: var(--accent-dark); }
+  .check { display: flex; align-items: center; gap: 8px; margin-top: 12px; font-size: 14px; }
+</style>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="蜍､諤">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#f4f4f4">
+<script>window.KINTAI_API_URL = 'https://script.google.com/macros/s/AKfycbwe4DgTglouHBQ9JnrzbWL_gcLfmpZs_r4z8jNoKexuVFiZGjSN6RXYXbbEsdtynSo/exec';</script>
+</head>
+<body>
+<div id="root"></div>
+<div id="toast" class="toast"></div>
+<div id="loading" class="loading"><div class="spin"></div></div>
+
+<script>
+const S = {
+  token: localStorage.getItem('kt_token') || '',
+  shared: localStorage.getItem('kt_shared') === '1',
+  me: null, tab: 'punch', sel: {}, admin: null, pendingCount: 0,
+};
+const $ = (s, el) => (el || document).querySelector(s);
+const h = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const pad = (n) => ('0' + n).slice(-2);
+const WD = ['日', '月', '火', '水', '木', '金', '土'];
+function jstNow() { const d = new Date(); return new Date(d.getTime() + (d.getTimezoneOffset() + 540) * 60000); }
+function todayStr() { const d = jstNow(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+function monthStr() { return todayStr().slice(0, 7); }
+function dateLabel(s) { const d = new Date(s + 'T00:00:00'); return (d.getMonth() + 1) + '/' + d.getDate() + '(' + WD[d.getDay()] + ')'; }
+
+// GitHub Pages など Google の外に置いたときは KINTAI_API_URL（Apps Script の /exec）へ fetch で通信する。
+// Cookie を送らないので、スマホで Google に複数アカウントでログインしていても動く。
+const API_URL = window.KINTAI_API_URL || '';
+function rawCall(fn, args) {
+  if (API_URL) {
+    return fetch(API_URL, {
+      method: 'POST', credentials: 'omit', redirect: 'follow',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ fn, token: S.token, args: args || {} }),
+    }).then(r => { if (!r.ok) throw new Error('通信エラー（' + r.status + '）'); return r.json(); });
+  }
+  return new Promise((resolve, reject) => {
+    google.script.run.withSuccessHandler(resolve).withFailureHandler(reject).api(fn, S.token, args || {});
+  });
+}
+let loadingN = 0;
+async function call(fn, args, quiet) {
+  if (!quiet) { loadingN++; $('#loading').classList.add('show'); }
+  let r;
+  try {
+    r = await rawCall(fn, args);
+  } catch (e) {
+    throw new Error(e && e.message && e.message !== 'Failed to fetch' ? e.message : '通信できませんでした。電波の良い場所でもう一度お試しください');
+  } finally {
+    if (!quiet && --loadingN <= 0) { loadingN = 0; $('#loading').classList.remove('show'); }
+  }
+  if (r && r.ok) return r.data;
+  if (r && r.error === 'AUTH') { clearSession(); renderLogin(); throw new Error('もう一度ログインしてください'); }
+  throw new Error(r ? r.error : '通信エラー');
+}
+let toastTimer;
+function toast(msg, err) {
+  const t = $('#toast'); t.textContent = msg; t.className = 'toast show' + (err ? ' err' : '');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.className = 'toast', err ? 4500 : 2600);
+}
+const fail = (e) => toast(e.message, true);
+function clearSession() { S.token = ''; S.me = null; localStorage.removeItem('kt_token'); }
+
+/* ---------- 起動・ログイン ---------- */
+async function boot() {
+  try {
+    const b = await call('boot');
+    if (b.needsSetup) return renderSetup();
+    if (!S.token) return renderLogin(b.company);
+    await loadMe();
+  } catch (e) { fail(e); renderLogin(); }
+}
+
+function renderLogin(company) {
+  $('#root').innerHTML = `
+  <div class="wrap"><div class="login">
+    <div class="logo"><b>勤怠アプリ</b><span class="muted">${h(company || '')}</span></div>
+    <div class="card">
+      <label class="f">従業員コード</label><input id="lc" type="text" autocomplete="username" autocapitalize="off">
+      <label class="f">PIN</label><input id="lp" type="password" inputmode="numeric" autocomplete="current-password">
+      <label class="check"><input id="ls" type="checkbox" ${S.shared ? 'checked' : ''}> 共用端末（打刻のあと自動でログアウト）</label>
+      <div style="margin-top:16px"><button class="btn block" id="lb">ログイン</button></div>
+    </div>
+    <p class="muted" style="text-align:center">PINを忘れた場合は管理者に再設定を依頼してください</p>
+  </div></div>`;
+  const go = async () => {
+    try {
+      const shared = $('#ls').checked;
+      const r = await call('login', { code: $('#lc').value, pin: $('#lp').value, shared });
+      S.token = r.token; S.shared = shared;
+      localStorage.setItem('kt_token', r.token); localStorage.setItem('kt_shared', shared ? '1' : '0');
+      S.tab = 'punch'; await loadMe();
+    } catch (e) { fail(e); }
+  };
+  $('#lb').onclick = go;
+  $('#lp').onkeydown = (e) => { if (e.key === 'Enter') go(); };
+}
+
+function renderSetup() {
+  $('#root').innerHTML = `
+  <div class="wrap"><div class="login">
+    <div class="logo"><b>初期設定</b><span class="muted">最初の管理者アカウントを作成します</span></div>
+    <div class="card">
+      <label class="f">従業員コード（英数字）</label><input id="sc" type="text" value="admin">
+      <label class="f">氏名</label><input id="sn" type="text">
+      <label class="f">PIN（4〜8桁の数字）</label><input id="sp" type="password" inputmode="numeric">
+      <div style="margin-top:16px"><button class="btn block" id="sb">作成してはじめる</button></div>
+    </div>
+  </div></div>`;
+  $('#sb').onclick = async () => {
+    try {
+      const r = await call('setupFirstAdmin', { code: $('#sc').value, name: $('#sn').value, pin: $('#sp').value });
+      S.token = r.token; localStorage.setItem('kt_token', r.token); S.tab = 'admin'; await loadMe();
+    } catch (e) { fail(e); }
+  };
+}
+
+async function logout() {
+  try { await call('logout', {}, true); } catch (e) { /* noop */ }
+  clearSession(); renderLogin(S.me && S.me.company);
+}
+
+async function loadMe() {
+  S.me = await call('me');
+  renderShell();
+  if (S.me.isApprover) refreshPendingCount();
+}
+
+async function refreshPendingCount() {
+  try { const p = await call('pending', {}, true); S.pendingCount = p.length; renderNav(); } catch (e) { /* noop */ }
+}
+
+/* ---------- 画面の枠 ---------- */
+const svg = (d) => `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+const TABS = [
+  { id: 'punch', ic: svg('<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9 2h6"/>'), label: '打刻' },
+  { id: 'leave', ic: svg('<path d="M12 21V11M12 11c0-4 3-7 7-7-1 4-3 6-7 7zM12 11C12 7 9 4 5 4c1 4 3 6 7 7z"/>'), label: '有給' },
+  { id: 'fix', ic: svg('<path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4"/>'), label: '修正依頼' },
+  { id: 'hist', ic: svg('<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>'), label: '勤怠履歴' },
+  { id: 'appr', ic: svg('<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M8 12l3 3 5-6"/>'), label: '承認', cond: () => S.me.isApprover },
+  { id: 'admin', ic: svg('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>'), label: '管理', cond: () => S.me.isAdmin },
+];
+function renderShell() {
+  const me = S.me;
+  $('#root').innerHTML = `
+  <header class="top"><div class="in">
+    <div class="who"><b>${h(me.name)} さん</b><small>${h(me.depts.join('・'))}｜${h(me.role)}</small></div>
+    <button class="link" id="lo">ログアウト</button>
+  </div></header>
+  <main class="wrap" id="main"></main>
+  <nav class="tabs"><div class="in" id="nav"></div></nav>`;
+  $('#lo').onclick = logout;
+  renderNav(); showTab(S.tab);
+}
+function renderNav() {
+  const nav = $('#nav'); if (!nav) return;
+  nav.innerHTML = TABS.filter(t => !t.cond || t.cond()).map(t => `
+    <button data-t="${t.id}" class="${S.tab === t.id ? 'on' : ''}"><span class="ic">${t.ic}</span>${t.label}
+    ${t.id === 'appr' && S.pendingCount ? `<span class="dot">${S.pendingCount}</span>` : ''}</button>`).join('');
+  nav.querySelectorAll('button').forEach(b => b.onclick = () => showTab(b.dataset.t));
+}
+function showTab(id) {
+  S.tab = id; renderNav(); window.scrollTo(0, 0);
+  clearInterval(S.clockTimer);
+  ({ punch: tabPunch, leave: tabLeave, fix: tabFix, hist: tabHist, appr: tabAppr, admin: tabAdmin }[id] || tabPunch)();
+}
+
+/* ---------- 打刻 ---------- */
+function tabPunch() {
+  const me = S.me, st = me.status;
+  const off = st.state === '未出勤' || st.state === '退勤済';
+  if (!S.sel.dept || me.depts.indexOf(S.sel.dept) < 0) S.sel.dept = me.depts[0];
+  const inTime = (st.today.find(p => p.type === '出勤') || {}).time;
+  let btns = '';
+  if (off) {
+    btns = `
+      ${me.depts.length > 1 ? `<label class="f">勤務する事業所</label><div class="chips" id="dpt">${me.depts.map(d => `<button class="chip ${d === S.sel.dept ? 'on' : ''}" data-v="${h(d)}">${h(d)}</button>`).join('')}</div>` : ''}
+      <label class="f">今日の出勤方法</label>
+      <div class="chips" id="cmt">${me.commuteOptions.map(c => `<button class="chip ${c === S.sel.commute ? 'on' : ''}" data-v="${h(c)}">${h(c)}</button>`).join('')}</div>
+      <div class="pbtns" style="margin-top:18px"><button class="pbtn in" data-p="出勤">出勤<small>${me.depts.length > 1 ? h(S.sel.dept) : ''}</small></button></div>`;
+  } else if (st.state === '勤務中') {
+    btns = `<div class="pbtns"><button class="pbtn br" data-p="休憩開始">休憩開始</button><button class="pbtn out" data-p="退勤">退勤</button></div>`;
+  } else {
+    btns = `<div class="pbtns"><button class="pbtn br full" data-p="休憩終了">休憩終了</button></div>`;
+  }
+  $('#main').innerHTML = `
+    <div class="clock"><div class="d" id="cd"></div><div class="t" id="ct"></div></div>
+    <div class="state"><span class="pill s-${h(st.state)}">${h(st.state)}${!off ? '｜' + h(st.dept) + (inTime ? '｜' + h(inTime) + '〜' : '') : ''}${!off && st.commute ? '｜' + h(st.commute) : ''}</span></div>
+    <div class="card">${btns}</div>
+    <div class="card"><h3 style="margin-top:0">${off ? '今日' : dateLabel(st.workDate)}の打刻</h3>
+      ${st.today.length ? `<ul class="tl">${st.today.map(p => `<li><span>${h(p.type)}${p.commute ? ' <span class="muted">（' + h(p.commute) + '）</span>' : ''}</span><b>${h(p.time)}</b></li>`).join('')}</ul>` : '<div class="muted">まだ打刻がありません</div>'}
+      <div class="muted" style="margin-top:8px">打刻を間違えたら「修正依頼」から申請してください</div>
+    </div>`;
+  const tick = () => {
+    const d = jstNow();
+    const cd = $('#cd'), ct = $('#ct'); if (!cd) return;
+    cd.textContent = `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日(${WD[d.getDay()]})`;
+    ct.innerHTML = `${pad(d.getHours())}:${pad(d.getMinutes())}<span>:${pad(d.getSeconds())}</span>`;
+  };
+  tick(); S.clockTimer = setInterval(tick, 1000);
+  document.querySelectorAll('#dpt .chip').forEach(b => b.onclick = () => { S.sel.dept = b.dataset.v; tabPunch(); });
+  document.querySelectorAll('#cmt .chip').forEach(b => b.onclick = () => { S.sel.commute = b.dataset.v; tabPunch(); });
+  document.querySelectorAll('[data-p]').forEach(b => b.onclick = async () => {
+    const type = b.dataset.p;
+    if (type === '出勤' && !S.sel.commute) return toast('出勤方法を選択してください', true);
+    if (type === '退勤' && !confirm('退勤を打刻しますか？')) return;
+    try {
+      S.me.status = await call('punch', { type, dept: S.sel.dept, commute: S.sel.commute });
+      const t = S.me.status.today.slice(-1)[0];
+      toast(`${type}を打刻しました（${t ? t.time : ''}）`);
+      if (type === '出勤') S.sel.commute = '';
+      tabPunch();
+      if (S.shared) setTimeout(logout, 2500);
+    } catch (e) { fail(e); }
+  });
+}
+
+/* ---------- 有給 ---------- */
+async function tabLeave() {
+  $('#main').innerHTML = '<div class="muted" style="padding:20px">読み込み中…</div>';
+  let info;
+  try { info = await call('leaveInfo'); } catch (e) { return fail(e); }
+  const me = S.me, b = info.balance;
+  $('#main').innerHTML = `
+    <h2>有給休暇</h2>
+    <div class="card">
+      <div class="stats">
+        <div><small>残日数</small><b class="big">${b ? h(b.left) : '—'}</b><small>日</small></div>
+        <div><small>今月の取得</small><b>${b && b.used != null ? h(b.used) : '—'}</b><small>日</small></div>
+        <div><small>申請中</small><b>${h(info.pendingDays)}</b><small>日</small></div>
+      </div>
+      <div class="muted" style="margin-top:10px">${b ? 'freee人事労務より取得（' + h(b.asOf) + '時点）' : '<span class="warn">' + h(info.balanceError) + '</span>'}</div>
+    </div>
+    <div class="card">
+      <h3 style="margin-top:0">有給を申請する</h3>
+      <label class="f">取得日</label><input type="date" id="ld" min="${todayStr().slice(0, 4) - 1}-01-01">
+      <label class="f">区分</label>
+      <div class="chips" id="lt">${['全日', '午前半休', '午後半休'].map((t, i) => `<button class="chip ${i === 0 ? 'on' : ''}" data-v="${t}">${t}</button>`).join('')}</div>
+      ${me.depts.length > 1 ? `<label class="f">事業所</label><select id="ldp">${me.depts.map(d => `<option>${h(d)}</option>`).join('')}</select>` : ''}
+      <label class="f">理由・メモ（任意）</label><textarea id="lr" placeholder="私用のため など"></textarea>
+      <div style="margin-top:14px"><button class="btn block" id="lsb">申請する</button></div>
+      <div class="muted" style="margin-top:8px">店長とバックオフィスが承認すると、freeeに自動で登録されます</div>
+    </div>
+    <h3>申請履歴</h3>
+    <div class="card">${reqList(info.requests, true)}</div>`;
+  let lt = '全日';
+  document.querySelectorAll('#lt .chip').forEach(c => c.onclick = () => {
+    lt = c.dataset.v; document.querySelectorAll('#lt .chip').forEach(x => x.classList.toggle('on', x === c));
+  });
+  $('#lsb').onclick = async () => {
+    try {
+      await call('requestLeave', { date: $('#ld').value, leaveType: lt, reason: $('#lr').value, dept: $('#ldp') ? $('#ldp').value : '' });
+      toast('有給を申請しました'); tabLeave();
+    } catch (e) { fail(e); }
+  };
+  bindCancel(tabLeave);
+}
+
+function approvalLine(r) {
+  const m = (v) => v ? `<span class="ok">✓ ${h(v)}</span>` : '未承認';
+  return (r.needManager ? '店長：' + m(r.manager) + '　' : '') + 'BO：' + m(r.backoffice);
+}
+function reqList(list, mine) {
+  if (!list.length) return '<div class="muted">まだありません</div>';
+  return list.map(r => `
+    <div class="item">
+      <div class="t1"><b>${h(r.summary)}</b><span class="badge b-${h(r.status)}">${h(r.status)}</span></div>
+      <div class="kv">${h(r.dept)}｜申請 ${h(r.createdAt.slice(5, 16))}${r.reason ? '｜' + h(r.reason) : ''}</div>
+      <div class="kv">${approvalLine(r)}${r.kind === 'leave' && r.freee ? '｜freee：' + h(r.freee) : ''}</div>
+      ${r.remark ? `<div class="kv warn">${h(r.remark)}</div>` : ''}
+      ${mine && r.status === '承認待ち' ? `<div style="margin-top:6px"><button class="btn ghost sm" data-cancel="${h(r.kind)}|${h(r.id)}">取り消す</button></div>` : ''}
+    </div>`).join('');
+}
+function bindCancel(after) {
+  document.querySelectorAll('[data-cancel]').forEach(b => b.onclick = async () => {
+    if (!confirm('この申請を取り消しますか？')) return;
+    const [kind, id] = b.dataset.cancel.split('|');
+    try { await call('cancelRequest', { kind, id }); toast('取り消しました'); after(); } catch (e) { fail(e); }
+  });
+}
+
+/* ---------- 修正依頼 ---------- */
+async function tabFix() {
+  const me = S.me;
+  const date = S.sel.fixDate || todayStr();
+  $('#main').innerHTML = `
+    <h2>打刻の修正依頼</h2>
+    <div class="card">
+      <label class="f">対象日（勤務日）</label><input type="date" id="fd" value="${h(date)}" max="${todayStr()}">
+      <label class="f">修正する打刻を選択</label><div id="fp" class="muted">読み込み中…</div>
+      <div id="ff"></div>
+    </div>
+    <h3>依頼履歴</h3>
+    <div class="card" id="fl"><div class="muted">読み込み中…</div></div>`;
+  $('#fd').onchange = () => { S.sel.fixDate = $('#fd').value; tabFix(); };
+  let punches = [];
+  try {
+    const [p, mine] = await Promise.all([call('dayPunches', { date }, true), call('myCorrections', {}, true)]);
+    punches = p;
+    $('#fl').innerHTML = reqList(mine, true); bindCancel(tabFix);
+  } catch (e) { return fail(e); }
+  let target = null;
+  const drawOpts = () => {
+    $('#fp').innerHTML = punches.map(p => `
+      <div class="opt ${target && target.id === p.id ? 'on' : ''}" data-id="${h(p.id)}">
+        <span class="grow"><b>${h(p.type)}</b>　${h(p.time)}${p.commute ? '　<span class="muted">' + h(p.commute) + '</span>' : ''}</span>
+        <span class="muted">${h(p.dept)}</span></div>`).join('') +
+      `<div class="opt ${target === 'add' ? 'on' : ''}" data-id="add"><span class="grow">＋ 打刻を追加する（打刻忘れ）</span></div>`;
+    document.querySelectorAll('#fp .opt').forEach(o => o.onclick = () => {
+      target = o.dataset.id === 'add' ? 'add' : punches.find(p => p.id === o.dataset.id); drawOpts(); drawForm();
+    });
+  };
+  const sel = (id, arr, v) => `<select id="${id}">${arr.map(a => `<option ${a === v ? 'selected' : ''}>${h(a)}</option>`).join('')}</select>`;
+  const drawForm = () => {
+    if (!target) { $('#ff').innerHTML = ''; return; }
+    let html = '';
+    if (target === 'add') {
+      html += `<label class="f">打刻の種類</label>${sel('fty', ['出勤', '休憩開始', '休憩終了', '退勤'], '退勤')}`;
+      html += `<label class="f">正しい時刻</label><input type="time" id="ftm">`;
+      html += `<div id="fcmw" style="display:none"><label class="f">出勤方法</label>${sel('fcm', me.commuteOptions)}</div>`;
+      if (me.depts.length > 1) html += `<label class="f">事業所</label>${sel('fdp', me.depts)}`;
+    } else {
+      const ops = ['変更', '削除'].concat(target.type === '出勤' ? ['出勤方法変更'] : []);
+      html += `<label class="f">修正内容</label><div class="chips" id="fop">${ops.map((o, i) => `<button class="chip ${i === 0 ? 'on' : ''}" data-v="${o}">${o === '変更' ? '時刻を変更' : o === '削除' ? '打刻を取り消す' : '出勤方法を変更'}</button>`).join('')}</div>`;
+      html += `<div id="ftmw"><label class="f">正しい時刻（現在 ${h(target.time)}）</label><input type="time" id="ftm" value="${h(target.time)}"></div>`;
+      html += `<div id="fcmw" style="display:none"><label class="f">正しい出勤方法（現在 ${h(target.commute || '未入力')}）</label>${sel('fcm', me.commuteOptions, target.commute)}</div>`;
+    }
+    html += `<label class="f">理由</label><textarea id="frs" placeholder="退勤の打刻を忘れたため など"></textarea>
+      <div style="margin-top:14px"><button class="btn block" id="fsb">修正を依頼する</button></div>
+      <div class="muted" style="margin-top:8px">Slackの勤怠報告チャンネルに送信され、店長とバックオフィスの承認がそろうと自動で修正されます</div>`;
+    $('#ff').innerHTML = html;
+    let op = target === 'add' ? '追加' : '変更';
+    if ($('#fty')) $('#fty').onchange = () => { $('#fcmw').style.display = $('#fty').value === '出勤' ? '' : 'none'; };
+    document.querySelectorAll('#fop .chip').forEach(c => c.onclick = () => {
+      op = c.dataset.v; document.querySelectorAll('#fop .chip').forEach(x => x.classList.toggle('on', x === c));
+      $('#ftmw').style.display = op === '変更' ? '' : 'none';
+      $('#fcmw').style.display = op === '出勤方法変更' ? '' : 'none';
+    });
+    $('#fsb').onclick = async () => {
+      const a = { op, reason: $('#frs').value, time: $('#ftm') ? $('#ftm').value : '', commute: $('#fcm') ? $('#fcm').value : '' };
+      if (target === 'add') Object.assign(a, { date, type: $('#fty').value, dept: $('#fdp') ? $('#fdp').value : '' });
+      else a.punchId = target.id;
+      try { await call('requestCorrection', a); toast('修正依頼を送信しました'); tabFix(); } catch (e) { fail(e); }
+    };
+  };
+  drawOpts();
+}
+
+/* ---------- 履歴 ---------- */
+async function tabHist() {
+  const month = S.sel.month || monthStr();
+  $('#main').innerHTML = `<h2>勤怠履歴</h2>
+    <div class="card"><input type="month" id="hm" value="${h(month)}"></div><div id="hb"><div class="muted">読み込み中…</div></div>`;
+  $('#hm').onchange = () => { S.sel.month = $('#hm').value; tabHist(); };
+  let d; try { d = await call('history', { month }, true); } catch (e) { return fail(e); }
+  const multi = new Set(d.days.map(x => x.dept)).size > 1;
+  $('#hb').innerHTML = `
+    <div class="card"><div class="stats">
+      <div><small>出勤日数</small><b>${d.workDays}</b><small>日</small></div>
+      <div><small>実働合計</small><b>${h(d.totalWork || '0:00')}</b><small>時間</small></div>
+      <div><small>有給取得</small><b>${d.leaveDays}</b><small>日</small></div>
+    </div></div>
+    <div class="card">${d.days.length ? `<table class="t"><tr><th>日付</th>${multi ? '<th>事業所</th>' : ''}<th>出勤</th><th>退勤</th><th>休憩</th><th>実働</th><th>方法</th></tr>
+      ${d.days.map(x => `<tr><td>${dateLabel(x.date)}</td>${multi ? `<td>${h(x.dept)}</td>` : ''}<td>${h(x.in)}</td><td>${x.out ? h(x.out) : '<span class="warn">未</span>'}</td><td>${x.breakMin}分</td><td><b>${h(x.work)}</b></td><td>${h(x.commute)}</td></tr>`).join('')}
+    </table>` : '<div class="muted">この月の勤怠はありません</div>'}</div>`;
+}
+
+/* ---------- 承認 ---------- */
+async function tabAppr() {
+  $('#main').innerHTML = '<h2>承認待ち</h2><div id="ab"><div class="muted">読み込み中…</div></div>';
+  let list; try { list = await call('pending', {}, true); } catch (e) { return fail(e); }
+  S.pendingCount = list.length; renderNav();
+  $('#ab').innerHTML = list.length ? list.map(r => `
+    <div class="card">
+      <div class="t1 row"><span class="badge">${r.kind === 'leave' ? '有給申請' : '修正依頼'}</span><b class="grow">${h(r.name)}</b><span class="muted">${h(r.dept)}</span></div>
+      <div style="margin:8px 0 2px;font-weight:600">${h(r.summary)}</div>
+      ${r.reason ? `<div class="kv">理由：${h(r.reason)}</div>` : ''}
+      <div class="kv">${approvalLine(r)}</div>
+      <div class="row" style="margin-top:10px"><button class="btn green sm grow" data-ap="${h(r.kind)}|${h(r.id)}">承認する</button><button class="btn red sm" data-rj="${h(r.kind)}|${h(r.id)}">却下</button></div>
+    </div>`).join('') : '<div class="card muted">承認待ちの申請はありません</div>';
+  document.querySelectorAll('[data-ap]').forEach(b => b.onclick = async () => {
+    const [kind, id] = b.dataset.ap.split('|');
+    try { const r = await call('approve', { kind, id }); toast(r.status === '承認済' ? '承認しました（反映済み）' : r.status === '反映エラー' ? '承認しましたが反映に失敗：' + r.remark : '承認しました。もう一方の承認を待っています', r.status === '反映エラー'); tabAppr(); } catch (e) { fail(e); }
+  });
+  document.querySelectorAll('[data-rj]').forEach(b => b.onclick = async () => {
+    const reason = prompt('却下の理由（任意）'); if (reason === null) return;
+    const [kind, id] = b.dataset.rj.split('|');
+    try { await call('reject', { kind, id, reason }); toast('却下しました'); tabAppr(); } catch (e) { fail(e); }
+  });
+}
+
+/* ---------- 管理 ---------- */
+async function tabAdmin() {
+  $('#main').innerHTML = '<h2>管理</h2><div id="adm"><div class="muted">読み込み中…</div></div>';
+  try { S.admin = await call('adminData', {}, true); } catch (e) { return fail(e); }
+  drawAdmin();
+}
+function drawAdmin(open) {
+  const A = S.admin, st = A.settings, sec = A.secrets;
+  const isOpen = (k) => (open || S.sel.admOpen || 'dept') === k ? 'open' : '';
+  const secretInput = (k, label) => `<label class="f">${label} ${sec[k] ? '<span class="ok">（設定済み）</span>' : '<span class="warn">（未設定）</span>'}</label><input type="password" data-s="${k}" placeholder="${sec[k] ? '変更する場合のみ入力' : ''}" autocomplete="off">`;
+  const textInput = (k, label, ph) => `<label class="f">${label}</label><input type="text" data-s="${k}" value="${h(st[k])}" placeholder="${h(ph || '')}">`;
+  $('#adm').innerHTML = `
+    <details class="sec" ${isOpen('dept')} data-k="dept"><summary>事業所（${A.depts.filter(d => d.active).length}）</summary><div class="body">
+      ${A.depts.map((d, i) => `<div class="item row">
+        <input type="text" value="${h(d.name)}" data-dn="${h(d.id)}" class="grow" style="width:auto">
+        <label class="check" style="margin:0"><input type="checkbox" data-da="${h(d.id)}" ${d.active ? 'checked' : ''}>有効</label>
+        <button class="btn ghost sm" data-mv="${h(d.id)}|-1" ${i === 0 ? 'disabled' : ''}>↑</button>
+        <button class="btn ghost sm" data-mv="${h(d.id)}|1" ${i === A.depts.length - 1 ? 'disabled' : ''}>↓</button>
+        <button class="btn sm" data-ds="${h(d.id)}">保存</button></div>`).join('')}
+      <div class="row" style="margin-top:12px"><input type="text" id="nd" class="grow" style="width:auto" placeholder="新しい事業所名"><button class="btn sm" id="ndb">追加</button></div>
+      <div class="muted" style="margin-top:8px">使わなくなった事業所は「有効」を外すと打刻画面に出なくなります（過去の勤怠は残ります）</div>
+    </div></details>
+
+    <details class="sec" ${isOpen('emp')} data-k="emp"><summary>従業員（${A.employees.filter(e => e.active).length}名）</summary><div class="body">
+      <button class="btn sm" id="ne">＋ 従業員を追加</button>
+      ${A.employees.map(e => `<div class="item"><div class="t1"><b>${h(e.name)} <span class="muted">${h(e.code)}</span></b>
+        <span>${e.active ? '' : '<span class="badge">無効</span> '}<span class="badge">${h(e.role)}</span> <button class="btn ghost sm" data-ee="${h(e.code)}">編集</button></span></div>
+        <div class="kv">${h(e.depts.join('・'))}${e.slackId ? '' : '｜<span class="warn">Slack未登録</span>'}${e.freeeId ? '' : '｜<span class="warn">freee未登録</span>'}</div></div>`).join('')}
+    </div></details>
+
+    <details class="sec" ${isOpen('base')} data-k="base"><summary>基本設定</summary><div class="body">
+      ${textInput('COMPANY_NAME', '会社名（報告文の差出人）')}
+      ${textInput('COMMUTE_OPTIONS', '出勤方法の選択肢（カンマ区切り）')}
+      <button class="btn sm" style="margin-top:12px" data-save>保存</button>
+    </div></details>
+
+    <details class="sec" ${isOpen('slack')} data-k="slack"><summary>Slack（修正依頼・有給申請の承認）</summary><div class="body">
+      ${secretInput('SLACK_BOT_TOKEN', 'Bot User OAuth Token（xoxb-…）')}
+      ${secretInput('SLACK_VERIFICATION_TOKEN', 'Verification Token（Basic Information）')}
+      ${textInput('SLACK_CHANNEL_ID', '勤怠報告チャンネルID', 'C0123456789')}
+      ${textInput('SLACK_BACKOFFICE_MENTION', 'バックオフィスへのメンション（任意）', '<!subteam^S012345> または <@U012345>')}
+      <label class="f">Interactivity の Request URL に設定するURL</label><input type="text" readonly value="${h(A.webAppUrl || '（デプロイ後に表示されます）')}">
+      <div class="row" style="margin-top:12px"><button class="btn sm" data-save>保存</button><button class="btn ghost sm" data-test="testSlack">テスト送信</button></div>
+    </div></details>
+
+    <details class="sec" ${isOpen('cw')} data-k="cw"><summary>Chatwork（月次報告）</summary><div class="body">
+      ${secretInput('CHATWORK_API_TOKEN', 'APIトークン')}
+      ${textInput('CHATWORK_ROOM_ID', '送信先ルームID', '123456789')}
+      ${textInput('CHATWORK_TO', '宛先アカウントID（任意・[To:]で通知）')}
+      ${textInput('REPORT_RECIPIENT', '宛名')}
+      <label class="check"><input type="checkbox" id="ren" ${st.REPORT_ENABLED === 'TRUE' ? 'checked' : ''}> 毎月1日に前月分を自動送信する</label>
+      <div class="kv">自動実行トリガー：${A.triggerInstalled ? '<span class="ok">設定済み</span>' : '<span class="warn">未設定</span>'} <button class="link" data-test="installTriggers">再設定</button></div>
+      <div class="row" style="margin-top:12px"><button class="btn sm" data-save>保存</button><button class="btn ghost sm" data-test="testChatwork">テスト送信</button></div>
+      <h3>報告のプレビュー・手動送信</h3>
+      <div class="row"><input type="month" id="rm" value="${h(A.lastMonth)}" class="grow" style="width:auto"><button class="btn ghost sm" id="rpv">プレビュー</button><button class="btn sm" id="rsd">送信</button></div>
+      <div id="rpo"></div>
+      ${A.logs.length ? `<h3>送信ログ</h3>${A.logs.map(l => `<div class="kv">${h(l.日時)}｜${h(l.種類)}｜${h(l.対象)}｜${h(l.結果)}</div>`).join('')}` : ''}
+    </div></details>
+
+    <details class="sec" ${isOpen('freee')} data-k="freee"><summary>freee人事労務（有給）</summary><div class="body">
+      <div class="kv">連携状態：${A.freeeConnected ? '<span class="ok">連携済み</span>（事業所ID ' + h(st.FREEE_COMPANY_ID) + '）' : '<span class="warn">未連携</span>'}</div>
+      ${secretInput('FREEE_CLIENT_ID', 'Client ID')}
+      ${secretInput('FREEE_CLIENT_SECRET', 'Client Secret')}
+      ${textInput('FREEE_COMPANY_ID', '事業所ID（認可時に自動設定）')}
+      <div class="row" style="margin-top:12px"><button class="btn sm" data-save>保存</button></div>
+      <h3>認可</h3>
+      <div class="muted">① 保存後「認可ページを開く」→ freeeでログインし事業所を選択 → 表示された認可コードを貼り付け</div>
+      <div class="row" style="margin-top:8px"><button class="btn ghost sm" id="fau">認可ページを開く</button></div>
+      <div class="row" style="margin-top:8px"><input type="text" id="fcd" class="grow" style="width:auto" placeholder="認可コード"><button class="btn sm" id="fex">連携する</button></div>
+      <h3>従業員IDの確認</h3>
+      <button class="btn ghost sm" id="fem">freeeの従業員一覧を表示</button><div id="femo"></div>
+      ${A.leaveErrors.length ? `<h3 class="warn">freee反映エラー</h3>${A.leaveErrors.map(r => `<div class="item"><b>${h(r.name)}</b> ${h(r.summary)}<div class="kv warn">${h(r.remark)}</div><button class="btn sm" data-rf="${h(r.id)}">再送</button></div>`).join('')}` : ''}
+    </div></details>`;
+
+  document.querySelectorAll('details.sec').forEach(d => d.ontoggle = () => { if (d.open) S.sel.admOpen = d.dataset.k; });
+  // 事業所
+  document.querySelectorAll('[data-ds]').forEach(b => b.onclick = async () => {
+    const id = b.dataset.ds;
+    try { A.depts = await call('saveDept', { id, name: $(`[data-dn="${id}"]`).value, active: $(`[data-da="${id}"]`).checked }); toast('保存しました'); await reloadMe(); drawAdmin('dept'); } catch (e) { fail(e); }
+  });
+  document.querySelectorAll('[data-mv]').forEach(b => b.onclick = async () => {
+    const [id, dir] = b.dataset.mv.split('|');
+    try { A.depts = await call('moveDept', { id, dir: Number(dir) }); drawAdmin('dept'); } catch (e) { fail(e); }
+  });
+  $('#ndb').onclick = async () => {
+    try { A.depts = await call('saveDept', { name: $('#nd').value }); toast('事業所を追加しました'); await reloadMe(); drawAdmin('dept'); } catch (e) { fail(e); }
+  };
+  // 従業員
+  $('#ne').onclick = () => empModal(null);
+  document.querySelectorAll('[data-ee]').forEach(b => b.onclick = () => empModal(A.employees.find(e => e.code === b.dataset.ee)));
+  // 設定保存
+  document.querySelectorAll('[data-save]').forEach(b => b.onclick = async () => {
+    const a = { REPORT_ENABLED: $('#ren').checked ? 'TRUE' : 'FALSE' };
+    document.querySelectorAll('[data-s]').forEach(i => { if (i.type !== 'password' || i.value) a[i.dataset.s] = i.value; });
+    try { S.admin = await call('saveSettings', a); toast('設定を保存しました'); await reloadMe(); drawAdmin(); } catch (e) { fail(e); }
+  });
+  document.querySelectorAll('[data-test]').forEach(b => b.onclick = async () => {
+    try { toast(await call(b.dataset.test)); if (b.dataset.test === 'installTriggers') tabAdmin(); } catch (e) { fail(e); }
+  });
+  // 月次報告
+  $('#rpv').onclick = async () => {
+    try {
+      const r = await call('reportPreview', { month: $('#rm').value });
+      $('#rpo').innerHTML = (r.pendingCorrections ? `<div class="kv warn">この月に未処理の修正依頼が ${r.pendingCorrections} 件あります</div>` : '') +
+        `<h3>メッセージ</h3><pre class="prev">${h(r.text)}</pre><h3>添付CSV（${h(r.fileName)}）</h3><pre class="prev">${h(r.csv.replace(/^\uFEFF/, ''))}</pre>`;
+    } catch (e) { fail(e); }
+  };
+  $('#rsd').onclick = async () => {
+    if (!confirm($('#rm').value + ' の勤怠実績を Chatwork で送信します。よろしいですか？')) return;
+    try { toast(await call('reportSend', { month: $('#rm').value })); tabAdmin(); } catch (e) { fail(e); }
+  };
+  // freee
+  $('#fau').onclick = async () => { try { window.open(await call('freeeAuthUrl'), '_blank'); } catch (e) { fail(e); } };
+  $('#fex').onclick = async () => { try { toast(await call('freeeExchange', { code: $('#fcd').value })); tabAdmin(); } catch (e) { fail(e); } };
+  $('#fem').onclick = async () => {
+    try {
+      const list = await call('freeeEmployees');
+      $('#femo').innerHTML = `<table class="t"><tr><th>freee従業員ID</th><th>番号</th><th>氏名</th></tr>${list.map(e => `<tr><td><b>${h(e.id)}</b></td><td>${h(e.num)}</td><td>${h(e.name)}</td></tr>`).join('')}</table>`;
+    } catch (e) { fail(e); }
+  };
+  document.querySelectorAll('[data-rf]').forEach(b => b.onclick = async () => {
+    try { const r = await call('retryFreee', { id: b.dataset.rf }); toast(r.status === '承認済' ? 'freeeに反映しました' : '再送に失敗しました：' + r.remark, r.status !== '承認済'); tabAdmin(); } catch (e) { fail(e); }
+  });
+}
+async function reloadMe() { try { const me = await call('me', {}, true); S.me = me; } catch (e) { /* noop */ } }
+
+function empModal(e) {
+  const A = S.admin, isNew = !e;
+  e = e || { code: '', name: '', depts: [], role: '一般', slackId: '', freeeId: '', active: true };
+  const m = document.createElement('div'); m.className = 'modal';
+  m.innerHTML = `<div class="sheet">
+    <h2 style="margin-top:0">${isNew ? '従業員を追加' : '従業員を編集'}</h2>
+    <label class="f">従業員コード（英数字・ログインID）</label><input type="text" id="ec" value="${h(e.code)}" ${isNew ? '' : 'readonly'}>
+    <label class="f">氏名</label><input type="text" id="en" value="${h(e.name)}">
+    <label class="f">所属事業所（複数可）</label>
+    <div class="chips" id="edp">${A.depts.map(d => `<button class="chip ${e.depts.indexOf(d.name) >= 0 ? 'on' : ''}" data-v="${h(d.name)}">${h(d.name)}${d.active ? '' : '（無効）'}</button>`).join('')}</div>
+    <label class="f">役割</label><select id="er">${A.roles.map(r => `<option ${r === e.role ? 'selected' : ''}>${r}</option>`).join('')}</select>
+    <div class="muted" style="margin-top:4px">店長：所属事業所の申請を承認／バックオフィス：全事業所の申請を承認／管理者：バックオフィス＋この管理画面</div>
+    <label class="f">SlackユーザーID（Slackで承認する人は必須）</label><input type="text" id="es" value="${h(e.slackId)}" placeholder="U0123456789">
+    <label class="f">freee従業員ID（有給の残日数・登録に使用）</label><input type="text" id="efr" value="${h(e.freeeId)}" inputmode="numeric">
+    <label class="f">${isNew ? '初期PIN（4〜8桁の数字）' : 'PINを再設定（変更する場合のみ）'}</label><input type="password" id="ep" inputmode="numeric" autocomplete="new-password">
+    <label class="check"><input type="checkbox" id="ea" ${e.active ? 'checked' : ''}> 在籍中（外すとログインできなくなります）</label>
+    <div class="row" style="margin-top:18px"><button class="btn ghost grow" id="ex">キャンセル</button><button class="btn grow" id="esv">保存</button></div>
+  </div>`;
+  document.body.appendChild(m);
+  m.querySelectorAll('#edp .chip').forEach(c => c.onclick = () => c.classList.toggle('on'));
+  m.querySelector('#ex').onclick = () => m.remove();
+  m.onclick = (ev) => { if (ev.target === m) m.remove(); };
+  m.querySelector('#esv').onclick = async () => {
+    const a = {
+      isNew, code: $('#ec', m).value, name: $('#en', m).value, role: $('#er', m).value,
+      depts: [...m.querySelectorAll('#edp .chip.on')].map(c => c.dataset.v),
+      slackId: $('#es', m).value, freeeId: $('#efr', m).value, pin: $('#ep', m).value, active: $('#ea', m).checked,
+    };
+    try { A.employees = await call('saveEmployee', a); m.remove(); toast('保存しました'); await reloadMe(); drawAdmin('emp'); } catch (err) { fail(err); }
+  };
+}
+
+boot();
+</script>
+</body>
+</html>
