@@ -633,7 +633,7 @@ function drawAdmin(open) {
   document.querySelectorAll('[data-save]').forEach(b => b.onclick = async () => {
     const a = { REPORT_ENABLED: $('#ren').checked ? 'TRUE' : 'FALSE' };
     document.querySelectorAll('[data-s]').forEach(i => { if (i.type !== 'password' || i.value) a[i.dataset.s] = i.value; });
-    try { S.admin = await call('saveSettings', a); toast('設定を保存しました'); await reloadMe(); drawAdmin(); } catch (e) { fail(e); }
+    try { S.admin = await call('saveSettings', a); drawAdmin(); toast('設定を保存しました'); reloadMe(); } catch (e) { fail(e); }
   });
   document.querySelectorAll('[data-test]').forEach(b => b.onclick = async () => {
     try { toast(await call(b.dataset.test)); if (b.dataset.test === 'installTriggers') tabAdmin(); } catch (e) { fail(e); }
@@ -659,7 +659,7 @@ function drawAdmin(open) {
       const st = (e) => e.linked ? '<span class="ok">登録済</span>' : e.registered ? 'ID連携のみ' : !e.num ? '<span class="warn">番号なし</span>' : '';
       $('#femo').innerHTML = list.length ? `
         <table class="t"><tr><th></th><th>番号</th><th>氏名</th><th>状態</th></tr>${list.map(e => `<tr>
-          <td><input type="checkbox" data-fi="${h(e.id)}" ${e.linked || !e.num ? 'disabled' : 'checked'}></td>
+          <td><input type="checkbox" data-fi="${h(e.id)}" ${e.linked || !e.num ? 'disabled' : ''}></td>
           <td>${h(e.num)}</td><td>${h(e.name)}</td><td>${st(e)}</td></tr>`).join('')}</table>
         <label class="f">新しく登録する人の所属事業所</label>
         <div class="chips" id="fidp">${A.depts.filter(d => d.active).map(d => `<button class="chip" data-v="${h(d.name)}">${h(d.name)}</button>`).join('')}</div>
@@ -719,7 +719,7 @@ function empModal(e) {
       resetPin: !!($('#erp', m) && $('#erp', m).checked),
     };
     if (a.resetPin && !confirm(a.name + ' さんのPINをリセットします。よろしいですか？')) return;
-    try { A.employees = await call('saveEmployee', a); m.remove(); toast('保存しました'); await reloadMe(); drawAdmin('emp'); } catch (err) { fail(err); }
+    try { A.employees = await call('saveEmployee', a); m.remove(); drawAdmin('emp'); toast('保存しました'); reloadMe(); } catch (err) { fail(err); }
   };
 }
 
