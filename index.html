@@ -198,24 +198,51 @@ function renderLogin(company) {
   <div class="wrap"><div class="login">
     <div class="logo"><b>勤怠アプリ</b><span class="muted">${h(company || '')}</span></div>
     <div class="card">
-      <label class="f">従業員コード</label><input id="lc" type="text" autocomplete="username" autocapitalize="off">
-      <label class="f">PIN</label><input id="lp" type="password" inputmode="numeric" autocomplete="current-password">
+      <label class="f">従業員コード（freeeの従業員番号）</label><input id="lc" type="text" autocomplete="username" autocapitalize="off" inputmode="text">
+      <label class="f">PIN</label><input id="lp" type="password" inputmode="numeric" autocomplete="current-password" placeholder="はじめての方は空欄のまま">
       <label class="check"><input id="ls" type="checkbox" ${S.shared ? 'checked' : ''}> 共用端末（打刻のあと自動でログアウト）</label>
       <div style="margin-top:16px"><button class="btn block" id="lb">ログイン</button></div>
     </div>
-    <p class="muted" style="text-align:center">PINを忘れた場合は管理者に再設定を依頼してください</p>
+    <p class="muted" style="text-align:center">はじめての方は、従業員コードだけ入れて「ログイン」を押すとPINを決める画面になります。<br>PINを忘れた場合は管理者にリセットを依頼してください</p>
   </div></div>`;
+  const done = (token, shared) => {
+    S.token = token; S.shared = shared;
+    localStorage.setItem('kt_token', token); localStorage.setItem('kt_shared', shared ? '1' : '0');
+    S.tab = 'punch'; return loadMe();
+  };
   const go = async () => {
     try {
-      const shared = $('#ls').checked;
-      const r = await call('login', { code: $('#lc').value, pin: $('#lp').value, shared });
-      S.token = r.token; S.shared = shared;
-      localStorage.setItem('kt_token', r.token); localStorage.setItem('kt_shared', shared ? '1' : '0');
-      S.tab = 'punch'; await loadMe();
+      const shared = $('#ls').checked, code = $('#lc').value.trim();
+      if (!code) return toast('従業員コードを入力してください', true);
+      const r = await call('login', { code, pin: $('#lp').value, shared });
+      if (r.needsPin) return renderCreatePin(code, r.name, shared, done);
+      await done(r.token, shared);
     } catch (e) { fail(e); }
   };
   $('#lb').onclick = go;
   $('#lp').onkeydown = (e) => { if (e.key === 'Enter') go(); };
+}
+
+function renderCreatePin(code, name, shared, done) {
+  $('#root').innerHTML = `
+  <div class="wrap"><div class="login">
+    <div class="logo"><b>PINを決める</b><span class="muted">${h(name)} さん（${h(code)}）</span></div>
+    <div class="card">
+      <div class="muted">次回からのログインに使う、4〜8桁の数字を決めてください。他の人に知られない番号にしてください。</div>
+      <label class="f">新しいPIN</label><input id="np1" type="password" inputmode="numeric" autocomplete="new-password">
+      <label class="f">もう一度入力</label><input id="np2" type="password" inputmode="numeric" autocomplete="new-password">
+      <div style="margin-top:16px"><button class="btn block" id="npb">決定してはじめる</button></div>
+      <div style="margin-top:8px"><button class="btn ghost block" id="npx">戻る</button></div>
+    </div>
+    <p class="muted" style="text-align:center">お名前が違う場合は「戻る」を押して、従業員コードを確認してください</p>
+  </div></div>`;
+  $('#npx').onclick = () => renderLogin();
+  $('#npb').onclick = async () => {
+    const p1 = $('#np1').value.trim(), p2 = $('#np2').value.trim();
+    if (!/^\d{4,8}$/.test(p1)) return toast('PINは4〜8桁の数字にしてください', true);
+    if (p1 !== p2) return toast('2回の入力が一致しません', true);
+    try { const r = await call('setInitialPin', { code, pin: p1, shared }); toast('PINを設定しました'); await done(r.token, shared); } catch (e) { fail(e); }
+  };
 }
 
 function renderSetup() {
@@ -223,7 +250,7 @@ function renderSetup() {
   <div class="wrap"><div class="login">
     <div class="logo"><b>初期設定</b><span class="muted">最初の管理者アカウントを作成します</span></div>
     <div class="card">
-      <label class="f">従業員コード（英数字）</label><input id="sc" type="text" value="admin">
+      <label class="f">従業員コード（あなたのfreeeの従業員番号）</label><input id="sc" type="text" autocapitalize="off">
       <label class="f">氏名</label><input id="sn" type="text">
       <label class="f">PIN（4〜8桁の数字）</label><input id="sp" type="password" inputmode="numeric">
       <div style="margin-top:16px"><button class="btn block" id="sb">作成してはじめる</button></div>
@@ -538,7 +565,7 @@ function drawAdmin(open) {
       <button class="btn sm" id="ne">＋ 従業員を追加</button>
       ${A.employees.map(e => `<div class="item"><div class="t1"><b>${h(e.name)} <span class="muted">${h(e.code)}</span></b>
         <span>${e.active ? '' : '<span class="badge">無効</span> '}<span class="badge">${h(e.role)}</span> <button class="btn ghost sm" data-ee="${h(e.code)}">編集</button></span></div>
-        <div class="kv">${h(e.depts.join('・'))}${e.slackId ? '' : '｜<span class="warn">Slack未登録</span>'}${e.freeeId ? '' : '｜<span class="warn">freee未登録</span>'}</div></div>`).join('')}
+        <div class="kv">${h(e.depts.join('・'))}${e.hasPin ? '' : '｜<span class="warn">PIN未設定（初回ログイン待ち）</span>'}${e.slackId ? '' : '｜<span class="warn">Slack未登録</span>'}${e.freeeId ? '' : '｜<span class="warn">freee未登録</span>'}</div></div>`).join('')}
     </div></details>
 
     <details class="sec" ${isOpen('base')} data-k="base"><summary>基本設定</summary><div class="body">
@@ -580,8 +607,9 @@ function drawAdmin(open) {
       <div class="muted">① 保存後「認可ページを開く」→ freeeでログインし事業所を選択 → 表示された認可コードを貼り付け</div>
       <div class="row" style="margin-top:8px"><button class="btn ghost sm" id="fau">認可ページを開く</button></div>
       <div class="row" style="margin-top:8px"><input type="text" id="fcd" class="grow" style="width:auto" placeholder="認可コード"><button class="btn sm" id="fex">連携する</button></div>
-      <h3>従業員IDの確認</h3>
-      <button class="btn ghost sm" id="fem">freeeの従業員一覧を表示</button><div id="femo"></div>
+      <h3>freeeから従業員を取り込む</h3>
+      <div class="muted">freeeの従業員番号がそのまま従業員コード（ログインID）になります。PINは本人が初回ログイン時に決めます。</div>
+      <button class="btn ghost sm" id="fem" style="margin-top:8px">freeeの従業員一覧を読み込む</button><div id="femo"></div>
       ${A.leaveErrors.length ? `<h3 class="warn">freee反映エラー</h3>${A.leaveErrors.map(r => `<div class="item"><b>${h(r.name)}</b> ${h(r.summary)}<div class="kv warn">${h(r.remark)}</div><button class="btn sm" data-rf="${h(r.id)}">再送</button></div>`).join('')}` : ''}
     </div></details>`;
 
@@ -628,7 +656,28 @@ function drawAdmin(open) {
   $('#fem').onclick = async () => {
     try {
       const list = await call('freeeEmployees');
-      $('#femo').innerHTML = `<table class="t"><tr><th>freee従業員ID</th><th>番号</th><th>氏名</th></tr>${list.map(e => `<tr><td><b>${h(e.id)}</b></td><td>${h(e.num)}</td><td>${h(e.name)}</td></tr>`).join('')}</table>`;
+      const st = (e) => e.linked ? '<span class="ok">登録済</span>' : e.registered ? 'ID連携のみ' : !e.num ? '<span class="warn">番号なし</span>' : '';
+      $('#femo').innerHTML = list.length ? `
+        <table class="t"><tr><th></th><th>番号</th><th>氏名</th><th>状態</th></tr>${list.map(e => `<tr>
+          <td><input type="checkbox" data-fi="${h(e.id)}" ${e.linked || !e.num ? 'disabled' : 'checked'}></td>
+          <td>${h(e.num)}</td><td>${h(e.name)}</td><td>${st(e)}</td></tr>`).join('')}</table>
+        <label class="f">新しく登録する人の所属事業所</label>
+        <div class="chips" id="fidp">${A.depts.filter(d => d.active).map(d => `<button class="chip" data-v="${h(d.name)}">${h(d.name)}</button>`).join('')}</div>
+        <label class="f">役割</label><select id="firl">${A.roles.map(r => `<option>${r}</option>`).join('')}</select>
+        <div class="muted" style="margin-top:4px">事業所や役割が人によって違う場合は、事業所ごとに分けて取り込むか、取り込み後に「従業員」から編集してください。</div>
+        <div style="margin-top:10px"><button class="btn sm" id="fib">チェックした人を取り込む</button></div>`
+        : '<div class="muted">今月在籍している従業員が見つかりませんでした</div>';
+      document.querySelectorAll('#fidp .chip').forEach(c => c.onclick = () => c.classList.toggle('on'));
+      if ($('#fib')) $('#fib').onclick = async () => {
+        const ids = [...document.querySelectorAll('[data-fi]:checked')].map(c => c.dataset.fi);
+        const depts = [...document.querySelectorAll('#fidp .chip.on')].map(c => c.dataset.v);
+        try {
+          const r = await call('freeeImport', { ids, depts, role: $('#firl').value });
+          A.employees = r.employees;
+          toast(`${r.added}名を登録、${r.linked}名をfreeeと連携しました` + (r.skipped.length ? `（${r.skipped.length}名は番号の問題で未登録）` : ''));
+          drawAdmin('emp');
+        } catch (e) { fail(e); }
+      };
     } catch (e) { fail(e); }
   };
   document.querySelectorAll('[data-rf]').forEach(b => b.onclick = async () => {
@@ -643,7 +692,7 @@ function empModal(e) {
   const m = document.createElement('div'); m.className = 'modal';
   m.innerHTML = `<div class="sheet">
     <h2 style="margin-top:0">${isNew ? '従業員を追加' : '従業員を編集'}</h2>
-    <label class="f">従業員コード（英数字・ログインID）</label><input type="text" id="ec" value="${h(e.code)}" ${isNew ? '' : 'readonly'}>
+    <label class="f">従業員コード（freeeの従業員番号・ログインID）</label><input type="text" id="ec" value="${h(e.code)}" ${isNew ? '' : 'readonly'}>
     <label class="f">氏名</label><input type="text" id="en" value="${h(e.name)}">
     <label class="f">所属事業所（複数可）</label>
     <div class="chips" id="edp">${A.depts.map(d => `<button class="chip ${e.depts.indexOf(d.name) >= 0 ? 'on' : ''}" data-v="${h(d.name)}">${h(d.name)}${d.active ? '' : '（無効）'}</button>`).join('')}</div>
@@ -651,7 +700,10 @@ function empModal(e) {
     <div class="muted" style="margin-top:4px">店長：所属事業所の申請を承認／バックオフィス：全事業所の申請を承認／管理者：バックオフィス＋この管理画面</div>
     <label class="f">SlackユーザーID（Slackで承認する人は必須）</label><input type="text" id="es" value="${h(e.slackId)}" placeholder="U0123456789">
     <label class="f">freee従業員ID（有給の残日数・登録に使用）</label><input type="text" id="efr" value="${h(e.freeeId)}" inputmode="numeric">
-    <label class="f">${isNew ? '初期PIN（4〜8桁の数字）' : 'PINを再設定（変更する場合のみ）'}</label><input type="password" id="ep" inputmode="numeric" autocomplete="new-password">
+    <label class="f">PIN</label>
+    ${isNew ? '<div class="muted">PINは本人が初回ログイン時に自分で決めます。登録後、従業員コードを本人に伝えてください。</div>'
+      : e.hasPin ? '<label class="check" style="margin-top:0"><input type="checkbox" id="erp"> PINをリセットする（本人が次のログインで決め直します）</label>'
+      : '<div class="muted">未設定（本人の初回ログイン待ち）</div>'}
     <label class="check"><input type="checkbox" id="ea" ${e.active ? 'checked' : ''}> 在籍中（外すとログインできなくなります）</label>
     <div class="row" style="margin-top:18px"><button class="btn ghost grow" id="ex">キャンセル</button><button class="btn grow" id="esv">保存</button></div>
   </div>`;
@@ -663,8 +715,10 @@ function empModal(e) {
     const a = {
       isNew, code: $('#ec', m).value, name: $('#en', m).value, role: $('#er', m).value,
       depts: [...m.querySelectorAll('#edp .chip.on')].map(c => c.dataset.v),
-      slackId: $('#es', m).value, freeeId: $('#efr', m).value, pin: $('#ep', m).value, active: $('#ea', m).checked,
+      slackId: $('#es', m).value, freeeId: $('#efr', m).value, active: $('#ea', m).checked,
+      resetPin: !!($('#erp', m) && $('#erp', m).checked),
     };
+    if (a.resetPin && !confirm(a.name + ' さんのPINをリセットします。よろしいですか？')) return;
     try { A.employees = await call('saveEmployee', a); m.remove(); toast('保存しました'); await reloadMe(); drawAdmin('emp'); } catch (err) { fail(err); }
   };
 }
