@@ -181,6 +181,25 @@ function toast(msg, err) {
   clearTimeout(toastTimer); toastTimer = setTimeout(() => t.className = 'toast', err ? 4500 : 2600);
 }
 const fail = (e) => toast(e.message, true);
+/** 画面内の確認ダイアログ（ブラウザの confirm/prompt を使わない）。input:true なら入力欄付きで、文字列を返す。キャンセルは null/false */
+function ask(msg, opt) {
+  opt = opt || {};
+  return new Promise((resolve) => {
+    const m = document.createElement('div'); m.className = 'modal ask';
+    m.innerHTML = `<div class="sheet">
+      <div style="white-space:pre-wrap;line-height:1.6;max-height:55vh;overflow:auto">${h(msg)}</div>
+      ${opt.input ? `<input type="text" id="askv" placeholder="${h(opt.placeholder || '')}" style="margin-top:12px">` : ''}
+      <div class="row" style="margin-top:16px;justify-content:flex-end">
+        <button class="btn ghost sm" data-a="0">キャンセル</button>
+        <button class="btn sm" data-a="1">${h(opt.ok || 'OK')}</button></div></div>`;
+    const done = (v) => { m.remove(); resolve(v); };
+    m.querySelector('[data-a="0"]').onclick = () => done(opt.input ? null : false);
+    m.querySelector('[data-a="1"]').onclick = () => done(opt.input ? m.querySelector('#askv').value : true);
+    m.onclick = (ev) => { if (ev.target === m) done(opt.input ? null : false); };
+    document.body.appendChild(m);
+    const f = m.querySelector('#askv'); if (f) f.focus();
+  });
+}
 function clearSession() { S.token = ''; S.me = null; localStorage.removeItem('kt_token'); }
 
 /* ---------- 起動・ログイン ---------- */
@@ -352,7 +371,7 @@ function tabPunch() {
   document.querySelectorAll('[data-p]').forEach(b => b.onclick = async () => {
     const type = b.dataset.p;
     if (type === '出勤' && !S.sel.commute) return toast('出勤方法を選択してください', true);
-    if (type === '退勤' && !confirm('退勤を打刻しますか？')) return;
+    if (type === '退勤' && !(await ask('退勤を打刻しますか？', { ok: '退勤する' }))) return;
     try {
       S.me.status = await call('punch', { type, dept: S.sel.dept, commute: S.sel.commute });
       const t = S.me.status.today.slice(-1)[0];
@@ -422,7 +441,7 @@ function reqList(list, mine) {
 }
 function bindCancel(after) {
   document.querySelectorAll('[data-cancel]').forEach(b => b.onclick = async () => {
-    if (!confirm('この申請を取り消しますか？')) return;
+    if (!(await ask('この申請を取り消しますか？', { ok: '取り消す' }))) return;
     const [kind, id] = b.dataset.cancel.split('|');
     try { await call('cancelRequest', { kind, id }); toast('取り消しました'); after(); } catch (e) { fail(e); }
   });
@@ -532,7 +551,7 @@ async function tabAppr() {
     try { const r = await call('approve', { kind, id }); toast(r.status === '承認済' ? '承認しました（反映済み）' : r.status === '反映エラー' ? '承認しましたが反映に失敗：' + r.remark : '承認しました。もう一方の承認を待っています', r.status === '反映エラー'); tabAppr(); } catch (e) { fail(e); }
   });
   document.querySelectorAll('[data-rj]').forEach(b => b.onclick = async () => {
-    const reason = prompt('却下の理由（任意）'); if (reason === null) return;
+    const reason = await ask('却下の理由（任意）', { input: true, ok: '却下する' }); if (reason === null) return;
     const [kind, id] = b.dataset.rj.split('|');
     try { await call('reject', { kind, id, reason }); toast('却下しました'); tabAppr(); } catch (e) { fail(e); }
   });
@@ -641,7 +660,7 @@ function drawAdmin(open) {
     try {
       if (b.dataset.test === 'testChatwork') {
         const text = await call('announcePreview');
-        if (!confirm('次のお知らせを送信先のChatworkに送ります（接続確認を兼ねます）。よろしいですか？\n\n' + text.replace(/\[\/?(info|title)\]/g, '\n').replace(/\n{3,}/g, '\n\n'))) return;
+        if (!(await ask('次のお知らせを送信先のChatworkに送ります（接続確認を兼ねます）。よろしいですか？\n\n' + text.replace(/\[\/?(info|title)\]/g, '\n').replace(/\n{3,}/g, '\n\n').trim(), { ok: '送信する' }))) return;
       }
       toast(await call(b.dataset.test));
       if (b.dataset.test === 'installTriggers' || b.dataset.test === 'testChatwork') tabAdmin();
@@ -656,7 +675,7 @@ function drawAdmin(open) {
     } catch (e) { fail(e); }
   };
   $('#rsd').onclick = async () => {
-    if (!confirm($('#rm').value + ' の勤怠実績を Chatwork で送信します。よろしいですか？')) return;
+    if (!(await ask($('#rm').value + ' の勤怠実績を Chatwork で送信します。よろしいですか？', { ok: '送信する' }))) return;
     try { toast(await call('reportSend', { month: $('#rm').value })); tabAdmin(); } catch (e) { fail(e); }
   };
   // freee
@@ -727,7 +746,7 @@ function empModal(e) {
       slackId: $('#es', m).value, freeeId: $('#efr', m).value, active: $('#ea', m).checked,
       resetPin: !!($('#erp', m) && $('#erp', m).checked),
     };
-    if (a.resetPin && !confirm(a.name + ' さんのPINをリセットします。よろしいですか？')) return;
+    if (a.resetPin && !(await ask(a.name + ' さんのPINをリセットします。よろしいですか？', { ok: 'リセットする' }))) return;
     try { A.employees = await call('saveEmployee', a); m.remove(); drawAdmin('emp'); toast('保存しました'); reloadMe(); } catch (err) { fail(err); }
   };
 }
