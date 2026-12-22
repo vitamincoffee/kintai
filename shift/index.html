@@ -1,0 +1,499 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>シフトアプリ</title>
+<style>
+
+  :root {
+    /* モノクロ基調 ＋ アクセントにビタミンカラーの黄緑 */
+    --bg: #f4f4f4; --card: #fff; --ink: #111; --sub: #6b6b6b; --line: #e2e2e2;
+    --brand: #111; --brand-2: #444; --accent: #a6ce39; --accent-ink: #111; --accent-soft: #eef6d6; --accent-dark: #5b7a0e;
+    --warn: #555; --danger: #c0392b; --muted: #9a9a9a;
+    --radius: 14px; --shadow: 0 1px 2px rgba(0,0,0,.05), 0 4px 14px rgba(0,0,0,.06);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans JP", "Yu Gothic UI", sans-serif;
+    font-size: 15px; line-height: 1.55; -webkit-tap-highlight-color: transparent; }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  .wrap { max-width: 560px; margin: 0 auto; padding: 16px 16px 96px; }
+  header.top { position: sticky; top: 0; z-index: 5; background: rgba(244,244,244,.92); backdrop-filter: blur(8px);
+    border-bottom: 1px solid var(--line); }
+  header.top .in { max-width: 560px; margin: 0 auto; padding: 10px 16px; display: flex; align-items: center; gap: 10px; }
+  header.top .who { flex: 1; min-width: 0; }
+  header.top .who b { display: block; font-size: 15px; }
+  header.top .who small { color: var(--sub); font-size: 12px; }
+  .link { background: none; border: 0; color: var(--ink); text-decoration: underline; text-decoration-color: var(--accent); text-underline-offset: 3px; padding: 6px 8px; cursor: pointer; font-size: 13px; }
+  h2 { font-size: 17px; margin: 22px 0 10px; }
+  h3 { font-size: 15px; margin: 18px 0 8px; }
+  .card { background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow); padding: 16px; margin-bottom: 14px; }
+  .muted { color: var(--sub); font-size: 13px; }
+  .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .grow { flex: 1; }
+  label.f { display: block; font-size: 13px; color: var(--sub); margin: 12px 0 4px; }
+  input[type=text], input[type=password], input[type=date], input[type=time], input[type=month], input[type=tel], select, textarea {
+    width: 100%; padding: 11px 12px; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
+  textarea { min-height: 72px; resize: vertical; }
+  input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent); border-color: var(--brand); }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 0; border-radius: 12px;
+    padding: 12px 16px; background: var(--brand); color: #fff; font-weight: 600; cursor: pointer; }
+  .btn.block { width: 100%; }
+  .btn.ghost { background: #e9e9e9; color: var(--ink); }
+  .btn.green { background: var(--accent); color: var(--accent-ink); }
+  .btn.red { background: var(--danger); }
+  .btn.sm { padding: 7px 12px; font-size: 13px; border-radius: 9px; }
+  .btn:disabled { opacity: .45; cursor: default; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip { border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: 8px 14px; cursor: pointer; font-size: 14px; }
+  .chip.on { background: var(--brand); border-color: var(--brand); color: #fff; }
+  /* 打刻 */
+  .clock { text-align: center; padding: 18px 0 6px; }
+  .clock .d { color: var(--sub); font-size: 14px; }
+  .clock .t { font-size: 56px; font-weight: 700; letter-spacing: 1px; font-variant-numeric: tabular-nums; line-height: 1.1; }
+  .clock .t span { font-size: 24px; color: var(--muted); font-weight: 500; }
+  .state { display: flex; justify-content: center; margin: 8px 0 18px; }
+  .pill { display: inline-flex; gap: 6px; align-items: center; border-radius: 999px; padding: 5px 12px; font-size: 13px; font-weight: 600; background: #eee; color: #555; }
+  .pill.s-勤務中 { background: var(--accent); color: var(--accent-ink); }
+  .pill.s-休憩中 { background: #e4e4e4; color: #333; }
+  .pill.s-退勤済 { background: #ececec; color: var(--sub); }
+  .pbtns { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .pbtn { border: 0; border-radius: 18px; padding: 22px 10px; font-size: 20px; font-weight: 700; color: #fff; cursor: pointer; box-shadow: var(--shadow); }
+  .pbtn small { display: block; font-size: 12px; font-weight: 500; opacity: .85; }
+  .pbtn.in { background: var(--accent); color: var(--accent-ink); grid-column: span 2; padding: 26px 10px; font-size: 24px; }
+  .pbtn.out { background: var(--brand); }
+  .pbtn.br { background: #fff; color: var(--ink); border: 2px solid var(--ink); }
+  .pbtn.full { grid-column: span 2; }
+  .tl { list-style: none; padding: 0; margin: 0; }
+  .tl li { display: flex; justify-content: space-between; padding: 9px 0; border-bottom: 1px dashed var(--line); font-size: 14px; }
+  .tl li:last-child { border-bottom: 0; }
+  /* バッジ・一覧 */
+  .badge { display: inline-block; border-radius: 6px; padding: 1px 8px; font-size: 12px; font-weight: 600; background: #eee; color: #555; white-space: nowrap; }
+  .b-承認待ち { background: #ececec; color: #333; }
+  .b-承認済 { background: var(--accent); color: var(--accent-ink); }
+  .b-却下, .b-反映エラー { background: #f8e3e0; color: var(--danger); }
+  .b-取消 { background: #f1f1f1; color: var(--muted); }
+  .item { padding: 12px 0; border-bottom: 1px solid var(--line); }
+  .item:last-child { border-bottom: 0; }
+  .item .t1 { display: flex; gap: 8px; align-items: center; justify-content: space-between; }
+  .kv { font-size: 13px; color: var(--sub); margin-top: 4px; }
+  .big { font-size: 34px; font-weight: 700; }
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; text-align: center; }
+  .stats div small { display: block; color: var(--sub); font-size: 12px; }
+  .stats div b { font-size: 20px; }
+  table.t { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+  table.t th, table.t td { padding: 7px 4px; border-bottom: 1px solid var(--line); text-align: left; }
+  table.t th { color: var(--sub); font-weight: 500; font-size: 12px; }
+  .warn { color: var(--danger); }
+  .opt { display: flex; gap: 10px; align-items: center; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; margin-bottom: 8px; cursor: pointer; background: #fff; }
+  .opt.on { border-color: var(--brand); background: var(--accent-soft); }
+  /* ナビ */
+  nav.tabs { position: fixed; left: 0; right: 0; bottom: 0; background: #fff; border-top: 1px solid var(--line); z-index: 5;
+    padding-bottom: env(safe-area-inset-bottom); }
+  nav.tabs .in { max-width: 560px; margin: 0 auto; display: flex; }
+  nav.tabs button { flex: 1; border: 0; background: none; padding: 9px 2px 8px; font-size: 11px; color: var(--muted); cursor: pointer; position: relative; }
+  nav.tabs button .ic { display: flex; justify-content: center; height: 24px; margin-bottom: 1px; }
+  nav.tabs button.on { color: var(--ink); font-weight: 700; }
+  nav.tabs button.on::before { content: ''; position: absolute; top: 0; left: 28%; right: 28%; height: 3px; border-radius: 0 0 3px 3px; background: var(--accent); }
+  nav.tabs .dot { position: absolute; top: 5px; right: calc(50% - 18px); background: var(--accent); color: var(--accent-ink); font-weight: 700; border-radius: 9px; font-size: 10px; padding: 0 5px; }
+  .toast { position: fixed; left: 50%; bottom: 90px; transform: translateX(-50%); background: #111; color: #fff; padding: 11px 18px;
+    border-radius: 12px; font-size: 14px; z-index: 20; max-width: 90vw; box-shadow: var(--shadow); opacity: 0; transition: opacity .2s; pointer-events: none; }
+  .toast.show { opacity: 1; }
+  .toast.err { background: var(--danger); }
+  .loading { position: fixed; inset: 0; background: rgba(244,244,244,.6); display: none; align-items: center; justify-content: center; z-index: 30; }
+  .loading.show { display: flex; }
+  .spin { width: 34px; height: 34px; border: 3px solid #e2e2e2; border-top-color: var(--accent); border-radius: 50%; animation: sp 0.8s linear infinite; }
+  @keyframes sp { to { transform: rotate(360deg); } }
+  .login { max-width: 380px; margin: 9vh auto 0; }
+  .logo { text-align: center; margin-bottom: 18px; }
+  .logo b { font-size: 22px; display: block; }
+  .logo b::after { content: ''; display: block; width: 36px; height: 4px; border-radius: 2px; background: var(--accent); margin: 8px auto 6px; }
+  details.sec { background: #fff; border-radius: var(--radius); box-shadow: var(--shadow); margin-bottom: 12px; }
+  details.sec > summary { padding: 14px 16px; cursor: pointer; font-weight: 700; list-style: none; display: flex; justify-content: space-between; }
+  details.sec > summary::after { content: '▾'; color: var(--muted); }
+  details.sec[open] > summary::after { content: '▴'; }
+  details.sec > .body { padding: 0 16px 16px; }
+  .modal { position: fixed; inset: 0; background: rgba(0,0,0,.4); display: flex; align-items: flex-end; justify-content: center; z-index: 25; }
+  .modal .sheet { background: #fff; width: 100%; max-width: 560px; max-height: 92vh; overflow: auto; border-radius: 18px 18px 0 0; padding: 18px 16px 28px; }
+  pre.prev { white-space: pre-wrap; background: #f7f7f7; border: 1px solid var(--line); border-radius: 10px; padding: 12px; font-size: 12px; max-height: 360px; overflow: auto; }
+  .ok { color: var(--accent-dark); }
+  .check { display: flex; align-items: center; gap: 8px; margin-top: 12px; font-size: 14px; }
+
+  .wrap.wide { max-width: 760px; }
+  header.top .in.wide, nav.tabs .in.wide { max-width: 760px; }
+  .day { border-bottom: 1px solid var(--line); padding: 10px 0; }
+  .day:last-child { border-bottom: 0; }
+  .day .dh { display: flex; align-items: center; gap: 8px; font-weight: 700; }
+  .day .dh small { color: var(--sub); font-weight: 500; }
+  .sat .dh b { color: #2a5fa8; } .sun .dh b { color: var(--danger); }
+  .tline { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+  .tline input { padding: 8px 10px; }
+  .srow { display: grid; grid-template-columns: 74px 1fr 1fr 64px 30px; gap: 6px; align-items: center; margin-top: 6px; font-size: 13px; }
+  .srow input, .srow select { padding: 7px 6px; font-size: 13px; }
+  .srow .x { border: 0; background: #eee; border-radius: 8px; height: 32px; cursor: pointer; }
+  .srow .nm { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .acct { grid-column: 2 / span 3; }
+  .wchip { border: 1px dashed var(--brand-2); background: #fff; border-radius: 999px; padding: 4px 10px; font-size: 12px; cursor: pointer; }
+  .wchip.used { border-style: solid; background: var(--accent-soft); color: var(--sub); cursor: default; }
+  .wchips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+  .grid { overflow-x: auto; }
+  .grid table { border-collapse: collapse; font-size: 12px; white-space: nowrap; }
+  .grid th, .grid td { border: 1px solid var(--line); padding: 4px 6px; text-align: center; }
+  .grid th { background: #111; color: #fff; position: sticky; top: 0; }
+  .grid td.d { text-align: left; background: #fafafa; position: sticky; left: 0; }
+  .grid td.me { background: var(--accent-soft); font-weight: 700; }
+  .num { text-align: right !important; font-variant-numeric: tabular-nums; }
+  .over { color: var(--danger); font-weight: 700; }
+  .under { color: var(--accent-dark); font-weight: 700; }
+  .stick { position: sticky; bottom: 64px; z-index: 4; background: rgba(244,244,244,.95); padding: 10px 0; display: flex; gap: 8px; }
+  .flag { display: inline-block; font-size: 11px; border-radius: 5px; padding: 0 6px; margin: 1px; background: #f8e3e0; color: var(--danger); }
+  .flag.n { background: #eee; color: #444; }
+  textarea.code { font-family: ui-monospace, Consolas, monospace; font-size: 12px; min-height: 120px; }
+</style>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="シフト">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#f4f4f4">
+<script>window.KINTAI_API_URL = 'https://script.google.com/macros/s/AKfycbwe4DgTglouHBQ9JnrzbWL_gcLfmpZs_r4z8jNoKexuVFiZGjSN6RXYXbbEsdtynSo/exec';</script>
+</head>
+<body>
+<div id="root"></div>
+<div id="toast" class="toast"></div>
+<div id="loading" class="loading"><div class="spin"></div></div>
+<script>
+const S = { token: localStorage.getItem('kt_token') || '', home: null, tab: 'view', st: {} };
+const $ = (s, el) => (el || document).querySelector(s);
+const $$ = (s, el) => [...(el || document).querySelectorAll(s)];
+const h = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const WD = ['日', '月', '火', '水', '木', '金', '土'];
+const yen = (n) => n == null ? '—' : Math.round(n).toLocaleString() + '円';
+const hm = (m) => m == null ? '—' : Math.floor(m / 60) + '時間' + (m % 60 ? Math.round(m % 60) + '分' : '');
+const wd = (d) => new Date(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10)).getDay();
+const dlabel = (d) => (+d.slice(5, 7)) + '/' + (+d.slice(8, 10)) + '（' + WD[wd(d)] + '）';
+const mlabel = (m) => m.slice(0, 4) + '年' + (+m.slice(5, 7)) + '月';
+const first = (n) => String(n || '').split(/\s+/)[0];
+function toMin(t) { const p = String(t).split(':'); return +p[0] * 60 + +p[1]; }
+function spanMin(s, e) { let a = toMin(s), b = toMin(e); if (b <= a) b += 1440; return b - a; }
+function defBreak(s, e) { const m = spanMin(s, e); return m > 480 ? 60 : m > 360 ? 45 : 0; }
+
+const API_URL = window.KINTAI_API_URL || '';
+function rawCall(fn, args) {
+  if (API_URL) {
+    return fetch(API_URL, { method: 'POST', credentials: 'omit', redirect: 'follow', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ fn, token: S.token, args: args || {} }) }).then(r => { if (!r.ok) throw new Error('通信エラー（' + r.status + '）'); return r.json(); });
+  }
+  return new Promise((ok, ng) => google.script.run.withSuccessHandler(ok).withFailureHandler(ng).api(fn, S.token, args || {}));
+}
+let loadingN = 0;
+async function call(fn, args, quiet) {
+  if (!quiet) { loadingN++; $('#loading').classList.add('show'); }
+  let r;
+  try { r = await rawCall(fn, args); }
+  catch (e) { throw new Error(e && e.message && e.message !== 'Failed to fetch' ? e.message : '通信できませんでした。電波の良い場所でもう一度お試しください'); }
+  finally { if (!quiet && --loadingN <= 0) { loadingN = 0; $('#loading').classList.remove('show'); } }
+  if (r && r.ok) return r.data;
+  if (r && r.error === 'AUTH') { S.token = ''; localStorage.removeItem('kt_token'); renderLogin(); throw new Error('もう一度ログインしてください'); }
+  throw new Error(r ? r.error : '通信エラー');
+}
+let toastTimer;
+function toast(msg, err) { const t = $('#toast'); t.textContent = msg; t.className = 'toast show' + (err ? ' err' : ''); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.className = 'toast', err ? 5000 : 2600); }
+const fail = (e) => toast(e.message, true);
+function ask(msg, opt) {
+  opt = opt || {};
+  return new Promise((resolve) => {
+    const m = document.createElement('div'); m.className = 'modal';
+    m.innerHTML = `<div class="sheet"><div style="white-space:pre-wrap;line-height:1.6">${h(msg)}</div>
+      <div class="row" style="margin-top:16px;justify-content:flex-end"><button class="btn ghost sm" data-a="0">キャンセル</button>
+      <button class="btn sm" data-a="1">${h(opt.ok || 'OK')}</button></div></div>`;
+    const done = (v) => { m.remove(); resolve(v); };
+    m.querySelector('[data-a="0"]').onclick = () => done(false);
+    m.querySelector('[data-a="1"]').onclick = () => done(true);
+    m.onclick = (ev) => { if (ev.target === m) done(false); };
+    document.body.appendChild(m);
+  });
+}
+
+/* ---------- ログイン（勤怠アプリと共通） ---------- */
+function renderLogin() {
+  $('#root').innerHTML = `<div class="wrap"><div class="login">
+    <div class="logo"><b>シフトアプリ</b><span class="muted">勤怠アプリと同じコード・PINでログイン</span></div>
+    <div class="card"><label class="f">従業員コード</label><input id="lc" type="text" autocapitalize="off" autocomplete="username">
+    <label class="f">PIN</label><input id="lp" type="password" inputmode="numeric" autocomplete="current-password">
+    <div style="margin-top:16px"><button class="btn block" id="lb">ログイン</button></div></div>
+    <p class="muted" style="text-align:center">PINをまだ決めていない人は、先に<a href="../">勤怠アプリ</a>でPINを設定してください</p></div></div>`;
+  $('#lb').onclick = async () => {
+    try {
+      const r = await call('login', { code: $('#lc').value.trim(), pin: $('#lp').value.trim() });
+      if (r.needsPin) { toast('先に勤怠アプリでPINを設定してください', true); return; }
+      S.token = r.token; localStorage.setItem('kt_token', r.token); boot();
+    } catch (e) { fail(e); }
+  };
+}
+
+async function boot() {
+  if (!S.token) return renderLogin();
+  try { S.home = await call('shiftHome'); } catch (e) { if (S.token) { $('#root').innerHTML = `<div class="wrap"><div class="card">${h(e.message)}</div></div>`; } return; }
+  const H = S.home;
+  S.st.month = S.st.month || H.nextMonth;
+  S.st.board = S.st.board || H.myBoards[0] || (H.editBoards[0] && H.editBoards[0].board) || H.boards[0];
+  render();
+}
+function tabs() {
+  const H = S.home, t = [['view', 'シフト'], ['wish', '希望提出']];
+  if (H.editBoards.length) t.push(['make', '作成'], ['cost', '予算・実績']);
+  if (H.me.isAdmin) t.push(['admin', '管理']);
+  return t;
+}
+function unseen() {
+  return (S.home.published || []).some(p => +(localStorage.getItem('shiftseen_' + p.month + '_' + p.board) || 0) < p.version);
+}
+function render() {
+  const H = S.home;
+  $('#root').innerHTML = `
+  <header class="top"><div class="in wide"><div class="who"><b>${h(H.me.name)}</b><small>シフトアプリ</small></div>
+    <a class="link" href="../">勤怠アプリへ</a><button class="link" id="lo">ログアウト</button></div></header>
+  <div class="wrap wide" id="main"></div>
+  <nav class="tabs"><div class="in wide">${tabs().map(([k, n]) => `<button data-t="${k}" class="${S.tab === k ? 'on' : ''}">${n}${k === 'view' && unseen() ? '<span class="dot">新</span>' : ''}</button>`).join('')}</div></nav>`;
+  $$('nav.tabs button').forEach(b => b.onclick = () => { S.tab = b.dataset.t; render(); });
+  $('#lo').onclick = async () => { try { await call('logout', {}, true); } catch (e) { /* noop */ } S.token = ''; localStorage.removeItem('kt_token'); renderLogin(); };
+  ({ view: tabView, wish: tabWish, make: tabMake, cost: tabCost, admin: tabAdmin })[S.tab]().catch(fail);
+}
+function monthOpts(sel, list) { return list.map(m => `<option value="${m}" ${m === sel ? 'selected' : ''}>${mlabel(m)}</option>`).join(''); }
+function addM(m, k) { let y = +m.slice(0, 4), n = +m.slice(5, 7) + k; while (n > 12) { n -= 12; y++; } while (n < 1) { n += 12; y--; } return y + '-' + ('0' + n).slice(-2); }
+function pickers(boards, opt) {
+  opt = opt || {};
+  const H = S.home, months = opt.months || [addM(H.thisMonth, -1), H.thisMonth, H.nextMonth, addM(H.nextMonth, 1)];
+  if (months.indexOf(S.st.month) < 0) S.st.month = months.indexOf(H.nextMonth) >= 0 ? H.nextMonth : months[0];
+  return `<div class="row" style="margin-bottom:12px"><select id="pm" style="width:auto">${monthOpts(S.st.month, months)}</select>
+    ${boards.length > 1 ? `<div class="chips">${boards.map(b => `<button class="chip ${b === S.st.board ? 'on' : ''}" data-b="${h(b)}">${h(b)}</button>`).join('')}</div>` : `<b>${h(boards[0] || '')}</b>`}</div>`;
+}
+function bindPickers(fn) {
+  const pm = $('#pm'); if (pm) pm.onchange = () => { S.st.month = pm.value; fn(); };
+  $$('[data-b]').forEach(b => b.onclick = () => { S.st.board = b.dataset.b; fn(); });
+}
+
+/* ---------- シフトを見る ---------- */
+async function tabView() {
+  const H = S.home;
+  const boards = H.myBoards.length ? H.myBoards : H.editBoards.map(b => b.board);
+  if (!boards.length) { $('#main').innerHTML = '<div class="card muted">所属しているシフト表がありません</div>'; return; }
+  if (boards.indexOf(S.st.board) < 0) S.st.board = boards[0];
+  const d = await call('viewShift', { month: S.st.month, board: S.st.board });
+  if (d.state.status === '公開済') {
+    localStorage.setItem('shiftseen_' + d.month + '_' + d.board, d.state.version);
+    if (!unseen()) $$('nav.tabs .dot').forEach(x => x.remove());
+  }
+  const pub = d.state.status === '公開済';
+  const mine = d.shifts.filter(s => s.code === H.me.code);
+  const cols = []; d.shifts.forEach(s => { if (!cols.some(c => c.code === s.code)) cols.push({ code: s.code, name: s.name }); });
+  $('#main').innerHTML = `<h2>シフト</h2>${pickers(boards)}
+    ${!pub ? `<div class="card muted">${mlabel(d.month)}のシフトはまだ公開されていません。${H.editBoards.some(b => b.board === d.board) ? '（作成中の内容を表示しています）' : ''}</div>` :
+      `<div class="card"><div class="muted">公開 ${h(d.state.publishedAt)}（第${d.state.version}版）</div>
+      <h3>あなたのシフト（${mine.length}日）</h3>${mine.length ? `<ul class="tl">${mine.map(s => `<li><span>${dlabel(s.date)}</span><b>${h(s.start)}〜${h(s.end)}</b></li>`).join('')}</ul>` : '<p class="muted">この月のシフトはありません</p>'}</div>`}
+    ${d.shifts.length ? `<div class="card"><h3 style="margin-top:0">全体</h3><div class="grid"><table><tr><th>日付</th>${cols.map(c => `<th>${h(first(c.name))}</th>`).join('')}</tr>
+      ${d.days.map(day => `<tr><td class="d">${dlabel(day)}</td>${cols.map(c => { const x = d.shifts.filter(s => s.date === day && s.code === c.code); return `<td class="${c.code === H.me.code && x.length ? 'me' : ''}">${x.map(s => h(s.start + '-' + s.end)).join('<br>')}</td>`; }).join('')}</tr>`).join('')}
+    </table></div></div>` : ''}`;
+  bindPickers(tabView);
+}
+
+/* ---------- 希望提出 ---------- */
+async function tabWish() {
+  const H = S.home;
+  if (!H.myBoards.length) { $('#main').innerHTML = '<div class="card muted">所属しているシフト表がありません</div>'; return; }
+  if (H.myBoards.indexOf(S.st.board) < 0) S.st.board = H.myBoards[0];
+  const d = await call('myWishes', { month: S.st.month, board: S.st.board });
+  const W = {}; d.wishes.forEach(w => { if (w.date) W[w.date] = w; });
+  const defS = localStorage.getItem('wish_s') || '10:00', defE = localStorage.getItem('wish_e') || '18:00';
+  const open = d.state.open;
+  $('#main').innerHTML = `<h2>シフト希望の提出</h2>${pickers(H.myBoards, { months: [H.thisMonth, H.nextMonth, addM(H.nextMonth, 1)] })}
+    <div class="card"><div class="row"><div class="grow">締切：<b>${h(d.state.deadline)}</b>　${open ? '<span class="badge b-承認済">受付中</span>' : `<span class="badge">${d.state.status === '公開済' ? '公開済み' : '締切済み'}</span>`}</div></div>
+      <p class="muted" style="margin:6px 0 0">入れる日をすべて選び、入れる時間（最大の範囲）を入れてください。${d.submittedAt ? '<br>提出済み：' + h(d.submittedAt) + '（締切までは出し直せます）' : ''}</p>
+      ${open ? `<div class="tline"><input type="time" id="ds" value="${defS}"><input type="time" id="de" value="${defE}"></div>
+      <div class="row" style="margin-top:8px"><button class="btn ghost sm" id="fillsel">選んだ日をこの時間にする</button><button class="btn ghost sm" id="clear">すべて外す</button></div>` : ''}</div>
+    <div class="card" id="days">${d.days.map(day => { const w = W[day]; const c = wd(day); return `<div class="day ${c === 6 ? 'sat' : c === 0 ? 'sun' : ''}" data-d="${day}">
+      <div class="dh"><button class="chip ${w ? 'on' : ''}" data-tg ${open ? '' : 'disabled'}><b>${dlabel(day)}</b></button><small>${w ? '入れる' : ''}</small></div>
+      <div class="tline" style="${w ? '' : 'display:none'}"><input type="time" data-s value="${w ? h(w.start) : defS}" ${open ? '' : 'disabled'}><input type="time" data-e value="${w ? h(w.end) : defE}" ${open ? '' : 'disabled'}>
+      <input type="text" data-n placeholder="メモ（任意）" value="${w ? h(w.note) : ''}" style="grid-column:span 2" ${open ? '' : 'disabled'}></div></div>`; }).join('')}</div>
+    ${open ? '<div class="stick"><button class="btn block green" id="send">希望を提出する</button></div>' : ''}`;
+  bindPickers(tabWish);
+  $$('[data-tg]').forEach(b => b.onclick = () => {
+    const row = b.closest('.day'), on = !b.classList.contains('on');
+    b.classList.toggle('on', on); row.querySelector('.tline').style.display = on ? '' : 'none'; row.querySelector('small').textContent = on ? '入れる' : '';
+  });
+  if (!open) return;
+  $('#fillsel').onclick = () => {
+    localStorage.setItem('wish_s', $('#ds').value); localStorage.setItem('wish_e', $('#de').value);
+    $$('.day').forEach(r => { if (r.querySelector('[data-tg]').classList.contains('on')) { r.querySelector('[data-s]').value = $('#ds').value; r.querySelector('[data-e]').value = $('#de').value; } });
+  };
+  $('#clear').onclick = () => $$('[data-tg].on').forEach(b => b.click());
+  $('#send').onclick = async () => {
+    const wishes = $$('.day').filter(r => r.querySelector('[data-tg]').classList.contains('on')).map(r => ({
+      date: r.dataset.d, start: r.querySelector('[data-s]').value, end: r.querySelector('[data-e]').value, note: r.querySelector('[data-n]').value }));
+    if (wishes.some(w => !w.start || !w.end)) { toast('時間が空欄の日があります', true); return; }
+    if (!await ask(wishes.length ? `${wishes.length}日分の希望を提出します。` : '入れる日なしとして提出します。', { ok: '提出する' })) return;
+    try { await call('submitWishes', { month: S.st.month, board: S.st.board, wishes }); toast('提出しました'); tabWish(); } catch (e) { fail(e); }
+  };
+}
+
+/* ---------- 作成（店長・BO） ---------- */
+function summaryTable(rows) {
+  if (!rows || !rows.length) return '';
+  const pct = (v) => v == null ? '' : `<span class="${v > 0 ? 'over' : 'under'}">${v > 0 ? '+' : ''}${v}%</span>`;
+  return `<table class="t"><tr><th>事業所</th><th class="num">予算</th><th class="num">シフト計画</th><th class="num">実績（打刻）</th></tr>
+    ${rows.map(r => `<tr><td>${h(r.dept)}${r.rate != null && r.sales != null ? `<div class="muted">売上目標 ${yen(r.sales)}×${r.rate}%</div>` : ''}</td>
+      <td class="num">${r.budget == null ? '<span class="muted">未設定</span>' : yen(r.budget)}</td>
+      <td class="num">${r.hidden ? '<span class="muted">—</span>' : yen(r.planCost)} ${pct(r.planVsBudget)}<div class="muted">${hm(r.planMin)}</div></td>
+      <td class="num">${r.hidden ? '<span class="muted">—</span>' : yen(r.actualCost)} ${pct(r.actualVsBudget)}<div class="muted">${hm(r.actualMin)}</div></td></tr>
+      ${r.hidden ? `<tr><td colspan="4" class="muted" style="font-size:12px">${h(r.dept)}：${h(r.hidden)}</td></tr>` : ''}`).join('')}</table>
+    <p class="muted" style="font-size:12px;margin:6px 0 0">＋は予算超過、−は予算より削減。シフト計画の金額は事業所の平均時間単価による見込みです${S.home.me.isAdmin ? '（管理者には実際の時給・月給で計算した額を表示）' : '（「—」のときは、管理者が時間単価を設定すると表示されます）'}。</p>`;
+}
+async function tabMake() {
+  const H = S.home, boards = H.editBoards.map(b => b.board);
+  if (boards.indexOf(S.st.board) < 0) S.st.board = boards[0];
+  const d = await call('shiftBoard', { month: S.st.month, board: S.st.board });
+  S.draft = d.shifts.map(s => Object.assign({}, s)); S.boardData = d; S.dirty = false;
+  drawMake();
+}
+function drawMake() {
+  const d = S.boardData, H = S.home;
+  const mem = {}; d.members.forEach(m => mem[m.code] = m);
+  const sub = d.members.filter(m => m.submittedAt).length;
+  const hours = {}; S.draft.forEach(s => { hours[s.code] = (hours[s.code] || 0) + spanMin(s.start, s.end) - (+s.breakMin || 0); });
+  $('#main').innerHTML = `<h2>シフト作成</h2>${pickers(H.editBoards.map(b => b.board))}
+    <div class="card"><div class="row"><div class="grow">状態：<b>${d.state.status === '公開済' ? `公開済み（第${d.state.version}版・${h(d.state.publishedAt)}）` : d.state.open ? '希望受付中' : '希望締切済み・作成中'}</b></div></div>
+      <label class="f">希望の締切日</label><div class="row"><input type="date" id="dl" value="${h(d.state.deadline)}" style="width:auto"><button class="btn ghost sm" id="dlsave">締切を変更</button></div>
+      <h3>希望の提出状況（${sub}/${d.members.length}人）</h3>
+      <div class="chips">${d.members.map(m => `<span class="badge ${m.submittedAt ? 'b-承認済' : ''}">${h(first(m.name))} ${m.submittedAt ? '提出済' : '未提出'}${hours[m.code] ? '・' + hm(hours[m.code]) : ''}</span>`).join('')}</div></div>
+    <div class="card"><h3 style="margin-top:0">人件費の予算と見込み</h3>${summaryTable(d.summary)}${S.dirty ? '<p class="warn" style="font-size:12px">※ 保存すると見込みが更新されます</p>' : ''}</div>
+    <div class="card"><div class="row"><button class="btn ghost sm" id="fillall">希望どおりに入れる（まだ入っていない人・日だけ）</button></div>
+    ${d.days.map(day => {
+      const c = wd(day), ws = d.wishes.filter(w => w.date === day), ss = S.draft.map((s, i) => Object.assign({ i }, s)).filter(s => s.date === day);
+      return `<div class="day ${c === 6 ? 'sat' : c === 0 ? 'sun' : ''}"><div class="dh"><b>${dlabel(day)}</b><small>${ss.length}人</small></div>
+        ${ws.length ? `<div class="wchips">${ws.map(w => { const used = ss.some(s => s.code === w.code); return `<button class="wchip ${used ? 'used' : ''}" data-w="${h(w.code)}|${day}|${h(w.start)}|${h(w.end)}" ${used ? 'disabled' : ''}>希望 ${h(first(w.name))} ${h(w.start)}-${h(w.end)}${w.note ? '・' + h(w.note) : ''}</button>`; }).join('')}</div>` : ''}
+        ${ss.map(s => { const m = mem[s.code] || { depts: [] }; return `<div class="srow" data-i="${s.i}"><span class="nm">${h(first(s.name))}</span>
+          <input type="time" data-f="start" value="${h(s.start)}"><input type="time" data-f="end" value="${h(s.end)}">
+          <select data-f="breakMin">${[0, 30, 45, 60, 90].map(v => `<option value="${v}" ${+s.breakMin === v ? 'selected' : ''}>休${v}</option>`).join('')}</select><button class="x" data-del>×</button>
+          ${m.depts && m.depts.length > 1 ? `<span></span><select data-f="acct" class="acct">${m.depts.map(x => `<option value="${h(x)}" ${x === s.acct ? 'selected' : ''}>計上：${h(x)}</option>`).join('')}</select>` : ''}</div>`; }).join('')}
+        <div class="row" style="margin-top:6px"><select data-add="${day}" style="width:auto;padding:6px 8px;font-size:13px"><option value="">＋ 人を追加</option>${d.members.map(m => `<option value="${h(m.code)}">${h(m.name)}</option>`).join('')}</select></div></div>`;
+    }).join('')}</div>
+    <div class="stick"><button class="btn ghost grow" id="save">保存${S.dirty ? '（未保存あり）' : ''}</button><button class="btn green grow" id="pub">公開してSlackに投稿</button></div>`;
+  bindPickers(async () => { if (S.dirty && !await ask('保存していない変更があります。破棄して移動しますか？', { ok: '移動する' })) return drawMake(); tabMake().catch(fail); });
+  const mark = () => { S.dirty = true; const b = $('#save'); if (b) b.textContent = '保存（未保存あり）'; };
+  $$('.srow').forEach(r => {
+    const s = S.draft[+r.dataset.i];
+    $$('[data-f]', r).forEach(inp => inp.onchange = () => { s[inp.dataset.f] = inp.dataset.f === 'breakMin' ? +inp.value : inp.value; mark(); });
+    $('[data-del]', r).onclick = () => { S.draft.splice(+r.dataset.i, 1); S.dirty = true; drawMake(); };
+  });
+  const add = (code, date, st, en) => { const m = mem[code]; if (!m) return; st = st || '10:00'; en = en || '18:00';
+    S.draft.push({ date, code, name: m.name, start: st, end: en, breakMin: defBreak(st, en), acct: m.depts.indexOf(d.board) >= 0 ? d.board : m.depts[0] }); S.dirty = true; };
+  $$('[data-w]').forEach(b => b.onclick = () => { const [c, dt, st, en] = b.dataset.w.split('|'); add(c, dt, st, en); drawMake(); });
+  $$('[data-add]').forEach(sel => sel.onchange = () => { if (!sel.value) return; add(sel.value, sel.dataset.add); drawMake(); });
+  $('#fillall').onclick = () => { let n = 0; d.wishes.forEach(w => { if (!S.draft.some(s => s.code === w.code && s.date === w.date)) { add(w.code, w.date, w.start, w.end); n++; } }); toast(n + '件を入れました（保存してください）'); drawMake(); };
+  $('#dlsave').onclick = async () => { try { S.boardData = await call('setWishDeadline', { month: d.month, board: d.board, deadline: $('#dl').value }); toast('締切を変更しました'); drawMake(); } catch (e) { fail(e); } };
+  const save = async () => {
+    S.boardData = await call('saveShifts', { month: d.month, board: d.board, shifts: S.draft });
+    S.draft = S.boardData.shifts.map(s => Object.assign({}, s)); S.dirty = false;
+  };
+  $('#save').onclick = async () => { try { await save(); toast('保存しました'); drawMake(); } catch (e) { fail(e); } };
+  $('#pub').onclick = async () => {
+    const again = d.state.status === '公開済';
+    if (!await ask(`${mlabel(d.month)}の${d.board}のシフトを${again ? '再' : ''}公開し、PDFをSlackのチャンネルに投稿します。${again ? '\n（第' + (d.state.version + 1) + '版として投稿されます）' : ''}`, { ok: '公開する' })) return;
+    try {
+      await save();
+      const r = await call('publishShift', { month: d.month, board: d.board });
+      toast('公開しました（' + (r.slack || 'Slack投稿なし') + '）');
+      if (r.warning) setTimeout(() => toast(r.warning, true), 2700);
+      S.home = await call('shiftHome', {}, true); tabMake().catch(fail);
+    } catch (e) { fail(e); }
+  };
+}
+
+/* ---------- 予算・実績 ---------- */
+async function tabCost() {
+  const H = S.home, boards = H.editBoards.map(b => b.board);
+  const all = H.me.isBackoffice;
+  if (S.st.costAll && !all) S.st.costAll = false;
+  if (boards.indexOf(S.st.board) < 0) S.st.board = boards[0];
+  const v = await call('shiftVariance', { month: S.st.month, board: S.st.board });
+  const allSum = S.st.costAll ? await call('deptSummaryAll', { month: S.st.month }) : null;
+  const flagged = v.rows.filter(r => r.flags.length);
+  $('#main').innerHTML = `<h2>予算・実績</h2>${pickers(boards)}
+    ${all ? `<label class="check" style="margin:-4px 0 10px"><input type="checkbox" id="ca" ${S.st.costAll ? 'checked' : ''}> 全事業所の予算と実績を表示</label>` : ''}
+    <div class="card"><h3 style="margin-top:0">人件費（${mlabel(v.month)}）</h3>${summaryTable(allSum || v.summary)}</div>
+    <div class="card"><h3 style="margin-top:0">シフトと打刻のズレ（${flagged.length}件）</h3>
+      <div class="chips" style="margin-bottom:8px"><button class="chip ${S.st.onlyFlag !== false ? 'on' : ''}" id="of">ズレのみ</button><button class="chip ${S.st.onlyFlag === false ? 'on' : ''}" id="oa">すべて</button></div>
+      ${v.rows.length ? `<div class="grid"><table><tr><th>日付</th><th>名前</th><th>シフト</th><th>打刻</th><th>差</th><th>内容</th></tr>
+      ${(S.st.onlyFlag === false ? v.rows : flagged).map(r => `<tr><td class="d">${dlabel(r.date)}</td><td>${h(first(r.name))}</td><td>${h(r.plan) || '—'}</td><td>${h(r.actual) || '—'}</td>
+        <td class="num ${r.diffMin > 0 ? 'over' : r.diffMin < 0 ? 'under' : ''}">${r.diffMin > 0 ? '+' : ''}${r.diffMin}分</td><td style="text-align:left">${r.flags.map(f => `<span class="flag">${h(f)}</span>`).join('') || '<span class="flag n">OK</span>'}</td></tr>`).join('')}
+      </table></div>` : '<p class="muted">まだデータがありません</p>'}</div>`;
+  bindPickers(tabCost);
+  if ($('#ca')) $('#ca').onchange = () => { S.st.costAll = $('#ca').checked; tabCost().catch(fail); };
+  $('#of').onclick = () => { S.st.onlyFlag = true; tabCost().catch(fail); };
+  $('#oa').onclick = () => { S.st.onlyFlag = false; tabCost().catch(fail); };
+}
+
+/* ---------- 管理（管理者のみ） ---------- */
+async function tabAdmin() {
+  const a = await call('shiftAdminData', { month: S.st.month });
+  const st = a.settings;
+  const prev = addM(S.home.thisMonth, -1);
+  $('#main').innerHTML = `<h2>管理</h2>${pickers([], { months: [addM(S.home.thisMonth, -2), prev, S.home.thisMonth, S.home.nextMonth, addM(S.home.nextMonth, 1)] })}
+  <details class="sec" open><summary>${mlabel(a.month)}の人件費予算</summary><div class="body">
+    <p class="muted">売上目標 × 人件費率 ＝ 人件費の予算目標になります。<br>「時間単価」は、店長・バックオフィスの画面でシフト計画の人件費を出すための1時間あたりの平均人件費です（個人の時給が逆算されないよう、月の中では固定します）。空欄なら前月の実績から自動で決まります。</p>
+    <div class="grid"><table class="t"><tr><th>事業所</th><th>売上目標（円）</th><th>人件費率（%）</th><th class="num">予算</th><th>時間単価（円）</th></tr>
+    ${a.budgets.map(b => `<tr data-bd="${h(b.dept)}"><td>${h(b.dept)}</td><td><input type="text" inputmode="numeric" data-s value="${b.sales === '' ? '' : (+b.sales).toLocaleString()}" style="min-width:110px"></td>
+      <td><input type="text" inputmode="decimal" data-r value="${h(b.rate)}" style="min-width:60px"></td><td class="num" data-bv>${b.sales !== '' && b.rate !== '' ? yen(b.sales * b.rate / 100) : ''}</td>
+      <td><input type="text" inputmode="numeric" data-u value="${h(b.unit)}" placeholder="${b.hint ? b.hint.v : ''}" style="min-width:80px">${b.hint ? `<div class="muted" style="font-size:11px">目安 ${b.hint.v.toLocaleString()}（${h(b.hint.from)}）</div>` : ''}</td></tr>`).join('')}</table></div>
+    <div style="margin-top:10px"><button class="btn sm" id="bsave">予算を保存</button></div></div></details>
+  <details class="sec"><summary>待遇（freee）と給与明細</summary><div class="body">
+    <p class="muted">個人の時給・月給はこの画面（管理者）だけに表示されます。データは管理者だけが開ける別ファイル${a.payBookUrl ? `（<a href="${h(a.payBookUrl)}" target="_blank">人件費データ</a>）` : ''}に保存します。</p>
+    <div class="row"><button class="btn ghost sm" id="sp">待遇をfreeeから取り込む</button><button class="btn ghost sm" id="sr">${mlabel(a.month)}勤務分の給与明細を取り込む</button></div>
+    <p class="muted" style="font-size:12px">取り込み済みの給与明細（確定人数）：${Object.keys(a.payrollMonths).sort().reverse().slice(0, 4).map(k => h(k) + '＝' + a.payrollMonths[k] + '人').join('、') || 'なし'}</p>
+    ${a.pay.length ? `<div class="grid"><table><tr><th>氏名</th><th>形態</th><th>金額</th><th>通勤日額</th><th>法定福利率</th></tr>
+      ${a.pay.map(p => `<tr data-pc="${h(p.code)}"><td class="d">${h(p.name)}</td><td>${h(p.type)}</td><td class="num">${yen(p.amount)}</td>
+      <td><input type="text" inputmode="numeric" data-cd value="${h(p.commuteDay)}" style="width:80px;padding:4px 6px"></td><td class="num">${p.welfareRate ? (p.welfareRate * 100).toFixed(1) + '%' : '<span class="muted">見込み' + (st.WELFARE_RATE * 100) + '%</span>'}</td></tr>`).join('')}</table></div>
+      <div style="margin-top:8px"><button class="btn ghost sm" id="cds">通勤日額を保存</button></div>` : '<p class="muted">まだ取り込んでいません</p>'}</div></details>
+  <details class="sec"><summary>人件費の明細（個人別・管理者のみ）</summary><div class="body">
+    <div class="chips"><button class="chip" id="ldp">シフト計画</button><button class="chip" id="lda">打刻実績</button></div><div id="ld"></div></div></details>
+  <details class="sec"><summary>管理会計シートへの反映</summary><div class="body">
+    <p class="muted">打刻実績から計算した事業所ごとの給料手当・法定福利費を「管理実績」シートの該当月に書き込み、通勤費は「${h('人件費（勤怠アプリ）')}」タブ経由で旅費交通費に加算します。毎月${h(st.MGMT_SYNC_DAY)}日に前月分を自動で書き込み、freeeの給与が確定したら確定値で書き直します（${h(st.MGMT_START_MONTH)}分から）。</p>
+    <button class="btn sm" id="wm">${mlabel(a.month)}分を今すぐ反映</button><pre class="prev" id="wmr" style="display:none"></pre>
+    <h3>最近の記録</h3>${a.logs.length ? `<ul class="tl">${a.logs.map(l => `<li><span>${h(l.日時.slice(5, 16))} ${h(l.種類)}（${h(l.対象)}）</span><span class="${l.結果 === '成功' ? 'ok' : 'warn'}">${h(l.結果.slice(0, 30))}</span></li>`).join('')}</ul>` : '<p class="muted">まだありません</p>'}</div></details>
+  <details class="sec"><summary>設定</summary><div class="body">
+    ${[['WISH_DEADLINE_DAY', '希望締切（前月の何日）'], ['MGMT_START_MONTH', '管理会計に書き込む最初の月（YYYY-MM）'], ['MGMT_SYNC_DAY', '前月分を書き込む日'],
+      ['WELFARE_RATE', '法定福利費の見込み率（給与明細がない人）'], ['EMP_INS_RATE', '雇用保険の会社負担率'], ['WC_RATE', '労災保険率'], ['CHILD_RATE', '子ども・子育て拠出金率']]
+      .map(([k, l]) => `<label class="f">${l}</label><input type="text" data-k="${k}" value="${h(st[k])}">`).join('')}
+    <label class="f">シフト表と投稿先（JSON）</label><textarea class="code" data-k="SHIFT_BOARDS">${h(JSON.stringify(JSON.parse(st.SHIFT_BOARDS), null, 1))}</textarea>
+    <label class="f">管理会計シート（事業所 → スプレッドシートID）</label><textarea class="code" data-k="MGMT_SHEETS">${h(JSON.stringify(JSON.parse(st.MGMT_SHEETS), null, 1))}</textarea>
+    <div style="margin-top:10px"><button class="btn sm" id="ss">設定を保存</button></div></div></details>`;
+  bindPickers(tabAdmin);
+  const num = (s) => String(s).replace(/[,円\s]/g, '');
+  $$('[data-bd]').forEach(r => { const f = () => { const s = +num($('[data-s]', r).value), x = +$('[data-r]', r).value; $('[data-bv]', r).textContent = s && x ? yen(s * x / 100) : ''; }; $('[data-s]', r).oninput = f; $('[data-r]', r).oninput = f; });
+  $('#bsave').onclick = async () => { try {
+    await call('saveBudgets', { month: a.month, budgets: $$('[data-bd]').map(r => ({ dept: r.dataset.bd, sales: num($('[data-s]', r).value), rate: $('[data-r]', r).value.trim(), unit: num($('[data-u]', r).value) })) });
+    toast('予算を保存しました'); } catch (e) { fail(e); } };
+  $('#sp').onclick = async () => { try { const r = await call('syncPayRules'); toast(r.count + '人分を取り込みました' + (r.errors.length ? '（エラー' + r.errors.length + '件）' : ''), !!r.errors.length); if (r.errors.length) console.warn(r.errors); tabAdmin(); } catch (e) { fail(e); } };
+  $('#sr').onclick = async () => { try { const r = await call('syncPayroll', { month: a.month }); toast(r.count ? `${r.count}人分（確定${r.fixed}人）を取り込みました` : 'この月の給与明細はまだありません'); tabAdmin(); } catch (e) { fail(e); } };
+  if ($('#cds')) $('#cds').onclick = async () => { try { await call('savePayExtra', { rows: $$('[data-pc]').map(r => ({ code: r.dataset.pc, commuteDay: $('[data-cd]', r).value })) }); toast('保存しました'); } catch (e) { fail(e); } };
+  const detail = async (kind) => { try {
+    const r = await call('laborDetail', { month: a.month, kind });
+    $('#ld').innerHTML = `<p class="muted">${kind === 'plan' ? 'シフト計画' : '打刻実績'}による${mlabel(a.month)}の見込み${r.payrollFixed ? '（給与確定分は確定値）' : ''}</p><div class="grid"><table>
+      <tr><th>氏名</th><th>形態</th><th>時間</th><th>給与</th><th>法定福利</th><th>通勤</th><th>計</th></tr>
+      ${r.detail.map(x => `<tr><td class="d">${h(x.name)}</td><td>${h(x.type)}${x.fixed ? '・確定' : ''}</td><td class="num">${hm(x.min)}</td><td class="num">${yen(x.wage)}</td><td class="num">${yen(x.welfare)}</td><td class="num">${yen(x.commute)}</td><td class="num"><b>${yen(x.total)}</b></td></tr>`).join('')}
+      ${Object.values(r.depts).map(x => `<tr><td class="d"><b>${h(x.dept)}計</b></td><td></td><td class="num">${hm(x.min)}</td><td class="num">${yen(x.wage)}</td><td class="num">${yen(x.welfare)}</td><td class="num">${yen(x.commute)}</td><td class="num"><b>${yen(x.total)}</b></td></tr>`).join('')}
+    </table></div>`; } catch (e) { fail(e); } };
+  $('#ldp').onclick = () => detail('plan'); $('#lda').onclick = () => detail('actual');
+  $('#wm').onclick = async () => {
+    if (!await ask(`${mlabel(a.month)}分の人件費を、管理会計シートの「給料手当」「法定福利費」に上書きし、通勤費を旅費交通費に加算します。`, { ok: '反映する' })) return;
+    try { const r = await call('writeMgmt', { month: a.month }); const p = $('#wmr'); p.style.display = ''; p.textContent = (r.fixed ? '給与確定値' : '打刻からの見込み') + 'で反映しました\n' + r.results.join('\n'); } catch (e) { fail(e); }
+  };
+  $('#ss').onclick = async () => { try {
+    const settings = {}; $$('[data-k]').forEach(i => settings[i.dataset.k] = i.value);
+    await call('saveShiftSettings', { month: a.month, settings }); toast('設定を保存しました'); S.home = await call('shiftHome', {}, true); } catch (e) { fail(e); } };
+}
+
+boot();
+</script>
+</body>
+</html>
