@@ -589,9 +589,10 @@ function drawAdmin(open) {
       ${textInput('CHATWORK_TO', '宛先アカウントID（任意・[To:]で通知）')}
       ${textInput('REPORT_RECIPIENT', '宛名')}
       <label class="f">自動送信する日（毎月・1〜28）</label><input type="number" min="1" max="28" data-s="REPORT_DAY" value="${h(st.REPORT_DAY || '5')}" style="width:100px">
+      <label class="f">報告を始める月（この月の分から自動送信）</label><input type="month" data-s="REPORT_START_MONTH" value="${h(st.REPORT_START_MONTH || '')}" style="width:180px">
       <label class="check"><input type="checkbox" id="ren" ${st.REPORT_ENABLED === 'TRUE' ? 'checked' : ''}> 毎月${h(st.REPORT_DAY || '5')}日 9時台に前月分を自動送信する</label>
       <div class="kv">自動実行トリガー：${A.triggerInstalled ? '<span class="ok">設定済み</span>' : '<span class="warn">未設定</span>'} <button class="link" data-test="installTriggers">再設定</button></div>
-      <div class="row" style="margin-top:12px"><button class="btn sm" data-save>保存</button><button class="btn ghost sm" data-test="testChatwork">テスト送信</button></div>
+      <div class="row" style="margin-top:12px"><button class="btn sm" data-save>保存</button><button class="btn ghost sm" data-test="testChatwork">テスト送信（開始のお知らせ）</button></div>
       <h3>報告のプレビュー・手動送信</h3>
       <div class="row"><input type="month" id="rm" value="${h(A.lastMonth)}" class="grow" style="width:auto"><button class="btn ghost sm" id="rpv">プレビュー</button><button class="btn sm" id="rsd">送信</button></div>
       <div id="rpo"></div>
@@ -637,7 +638,14 @@ function drawAdmin(open) {
     try { S.admin = await call('saveSettings', a); drawAdmin(); toast('設定を保存しました'); reloadMe(); } catch (e) { fail(e); }
   });
   document.querySelectorAll('[data-test]').forEach(b => b.onclick = async () => {
-    try { toast(await call(b.dataset.test)); if (b.dataset.test === 'installTriggers') tabAdmin(); } catch (e) { fail(e); }
+    try {
+      if (b.dataset.test === 'testChatwork') {
+        const text = await call('announcePreview');
+        if (!confirm('次のお知らせを送信先のChatworkに送ります（接続確認を兼ねます）。よろしいですか？\n\n' + text.replace(/\[\/?(info|title)\]/g, '\n').replace(/\n{3,}/g, '\n\n'))) return;
+      }
+      toast(await call(b.dataset.test));
+      if (b.dataset.test === 'installTriggers' || b.dataset.test === 'testChatwork') tabAdmin();
+    } catch (e) { fail(e); }
   });
   // 月次報告
   $('#rpv').onclick = async () => {
