@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>VITAMIN シフトアプリ</title>
+<title>SHIFTアプリ-VITAMIN</title>
 <style>
 
   :root {
@@ -127,17 +127,30 @@
     input::-webkit-date-and-time-value { text-align: left; }
   }
 
+  /* SHIFTアプリの配色：背景は黄緑、部品はモノクロ、アクセントはネイビー、注意・超過は赤めのオレンジ */
+  :root { --bg: #a6ce39; --accent: #14284b; --accent-ink: #fff; --accent-soft: #e4e9f3; --accent-dark: #14284b; --danger: #cf3f0b; --danger-soft: #fde6dc; --on-bg: #26310a; }
+  header.top { background: rgba(166,206,57,.96); border-bottom: 2px solid #111; }
+  header.top .who small { color: var(--on-bg); }
+  .login > .muted, .logo .muted, #main > .muted { color: var(--on-bg); }
+  .login > .warn { color: #111; font-weight: 600; }
+  .login a { color: var(--accent); font-weight: 700; }
+  .loading { background: rgba(166,206,57,.6); }
+  nav.tabs .dot { background: var(--danger); color: #fff; }
   .wrap.wide { max-width: 760px; }
   header.top .in.wide, nav.tabs .in.wide { max-width: 760px; }
   .day { border-bottom: 1px solid var(--line); padding: 10px 0; }
   .day:last-child { border-bottom: 0; }
   .day .dh { display: flex; align-items: center; gap: 8px; font-weight: 700; }
   .day .dh small { color: var(--sub); font-weight: 500; }
-  .sat .dh b { color: #2a5fa8; } .sun .dh b { color: var(--danger); }
+  .sat .dh b { color: var(--accent); } .sun .dh b { color: var(--danger); }
   .tline { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
   .tline input { padding: 8px 10px; }
   .srow { display: grid; grid-template-columns: 74px 1fr 1fr 64px 30px; gap: 6px; align-items: center; margin-top: 6px; font-size: 13px; }
   .srow input, .srow select { padding: 7px 6px; font-size: 13px; min-height: 0; }
+  .srow > * { min-width: 0; }
+  .srow input[type=time] { padding: 7px 4px; }
+  .srow input::-webkit-calendar-picker-indicator { margin-left: 0; }
+  .grid table.t th { color: #fff; }
   .srow .x { border: 0; background: #eee; border-radius: 8px; height: 32px; cursor: pointer; }
   .srow .nm { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .acct { grid-column: 2 / span 3; }
@@ -153,19 +166,21 @@
   .num { text-align: right !important; font-variant-numeric: tabular-nums; }
   .over { color: var(--danger); font-weight: 700; }
   .under { color: var(--accent-dark); font-weight: 700; }
-  .stick { position: sticky; bottom: 64px; z-index: 4; background: rgba(244,244,244,.95); padding: 10px 0; display: flex; gap: 8px; }
-  .flag { display: inline-block; font-size: 11px; border-radius: 5px; padding: 0 6px; margin: 1px; background: #f8e3e0; color: var(--danger); }
+  .sat .chip.on b, .sun .chip.on b { color: #fff; }
+  .stick .btn.ghost { background: #fff; border: 1px solid #111; }
+  .stick { position: sticky; bottom: 64px; z-index: 4; background: rgba(166,206,57,.96); padding: 10px 0; display: flex; gap: 8px; }
+  .flag { display: inline-block; font-size: 11px; border-radius: 5px; padding: 0 6px; margin: 1px; background: var(--danger-soft); color: var(--danger); }
   .flag.n { background: #eee; color: #444; }
   textarea.code { font-family: ui-monospace, Consolas, monospace; font-size: 12px; min-height: 120px; }
 </style>
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="VITAMIN シフトアプリ">
-<meta name="application-name" content="VITAMIN シフトアプリ">
-<link rel="apple-touch-icon" sizes="180x180" href="icon-180.png">
-<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
-<link rel="manifest" href="manifest.webmanifest">
+<meta name="apple-mobile-web-app-title" content="SHIFTアプリ-VITAMIN">
+<meta name="application-name" content="SHIFTアプリ-VITAMIN">
+<link rel="apple-touch-icon" sizes="180x180" href="icon-180.png?v=2">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=2">
+<link rel="manifest" href="manifest.webmanifest?v=2">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="theme-color" content="#f4f4f4">
+<meta name="theme-color" content="#a6ce39">
 <script>window.KINTAI_API_URL = 'https://script.google.com/macros/s/AKfycbwe4DgTglouHBQ9JnrzbWL_gcLfmpZs_r4z8jNoKexuVFiZGjSN6RXYXbbEsdtynSo/exec';</script>
 </head>
 <body>
@@ -258,7 +273,7 @@ function ask(msg, opt) {
 /* ---------- ログイン（勤怠アプリと共通） ---------- */
 function renderLogin() {
   $('#root').innerHTML = `<div class="wrap"><div class="login">
-    <div class="logo"><b>シフトアプリ</b><span class="muted">勤怠アプリと同じコード・PINでログイン</span></div>
+    <div class="logo"><b>SHIFTアプリ</b><span class="muted">勤怠アプリと同じコード・PINでログイン</span></div>
     <div class="card"><label class="f">従業員コード</label><input id="lc" type="text" autocapitalize="off" autocomplete="username">
     <label class="f">PIN</label><input id="lp" type="password" inputmode="numeric" autocomplete="current-password">
     <div style="margin-top:16px"><button class="btn block" id="lb">ログイン</button></div></div>
@@ -292,7 +307,7 @@ function unseen() {
 function render() {
   const H = S.home;
   $('#root').innerHTML = `
-  <header class="top"><div class="in wide"><div class="who"><b>${h(H.me.name)}</b><small>シフトアプリ</small></div>
+  <header class="top"><div class="in wide"><div class="who"><b>${h(H.me.name)}</b><small>SHIFTアプリ</small></div>
     <a class="link" href="../">勤怠アプリへ</a><button class="link" id="lo">ログアウト</button></div></header>
   <div class="wrap wide" id="main"></div>
   <nav class="tabs"><div class="in wide">${tabs().map(([k, n]) => `<button data-t="${k}" class="${S.tab === k ? 'on' : ''}">${n}${k === 'view' && unseen() ? '<span class="dot">新</span>' : ''}</button>`).join('')}</div></nav>`;
