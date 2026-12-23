@@ -199,6 +199,17 @@
   .pcg .ws:hover { background: var(--accent-soft); border-color: var(--accent); }
   .pcg .add { border: 0; background: none; color: #bbb; opacity: 0; }
   .pcg td.c:hover .add, .pcg .add:focus { opacity: 1; }
+  .pcg td.mn, .pcg thead th.mn { min-width: 84px; width: 84px; }
+  .pcg td.mn { text-align: right; line-height: 1.3; white-space: nowrap; }
+  .pcg td.mn small { display: block; color: var(--sub, #777); font-size: 11px; }
+  .dmn { margin-left: auto; font-size: 12px; font-variant-numeric: tabular-nums; }
+  .isover { color: var(--danger); font-weight: 700; }
+  .lv + .lv { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+  .lv .big { font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .lv .bar { height: 8px; border-radius: 4px; background: #e6e6e6; overflow: hidden; margin: 6px 0; }
+  .lv .bar i { display: block; height: 100%; background: var(--accent); }
+  .lv .bar i.o { background: var(--danger); }
+  .stick { flex-wrap: wrap; } .stick .lvs { width: 100%; font-size: 13px; text-align: center; font-variant-numeric: tabular-nums; }
   .lg { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--on-bg); margin: 0 0 8px; }
   @media (min-width: 1000px) { body:has(.pcw) header.top .in, body:has(.pcw) nav.tabs .in { max-width: 1560px; } .modal.ed { align-items: center; } .modal.ed .sheet { max-width: 420px; border-radius: 18px; } }
   textarea.code { font-family: ui-monospace, Consolas, monospace; font-size: 12px; min-height: 120px; }
@@ -444,6 +455,60 @@ async function tabMake() {
   S.draft = d.shifts.map(s => Object.assign({}, s)); S.boardData = d; S.dirty = false;
   drawMake();
 }
+/* 組みながら見る人件費（事業所の平均時間単価による見込み。個人の金額は使わない） */
+const isHoli = (d, day) => !!(d.money && d.money.holidays.indexOf(day) >= 0);
+const dayCls = (d, day) => { const c = wd(day); return c === 0 || isHoli(d, day) ? 'sun' : c === 6 ? 'sat' : ''; };
+const dayLab = (d, day) => isHoli(d, day) ? dlabel(day).replace('）', '・祝）') : dlabel(day);
+/** 月の予算を日ごとに分ける（土日祝は平日の weight 倍。合計は月の予算と必ず一致） */
+function dailyBudget(d, budget) {
+  const w = d.days.map(x => dayCls(d, x) ? d.money.weight : 1), all = w.reduce((a, b) => a + b, 0), out = {};
+  let acc = 0, used = 0;
+  d.days.forEach((x, i) => { acc += w[i]; const v = Math.round(budget * acc / all); out[x] = v - used; used = v; });
+  return out;
+}
+function liveMoney(d) {
+  const M = d.money, mem = {}, r = {}; d.members.forEach(m => mem[m.code] = m);
+  d.depts.forEach(k => { const s = d.summary.find(x => x.dept === k) || {}; r[k] = { dept: k, budget: s.budget, unit: M.units[k], small: !!M.small[k], min: 0, cost: 0, day: {} }; });
+  S.draft.forEach(s => {
+    const x = r[s.acct || d.board]; if (!x || !s.start || !s.end) return;
+    const min = Math.max(0, spanMin(s.start, s.end) - (+s.breakMin || 0));
+    const add = (mem[s.code] || {}).hourly && dayCls(d, s.date) && M.bonusDepts.indexOf(x.dept) >= 0 ? min / 60 * M.bonus * (1 + M.welfare) : 0;
+    x.min += min;
+    if (x.unit != null) { const c = min / 60 * x.unit + add; x.cost += c; x.day[s.date] = (x.day[s.date] || 0) + c; }
+  });
+  return r;
+}
+const num0 = (n) => Math.round(n).toLocaleString();
+/** 金額の表示だけを書き換える（入力中の欄はそのまま） */
+function paintMoney() {
+  const d = S.boardData; if (!d || !d.money) return;
+  const r = liveMoney(d), me = S.home.me, main = r[d.board];
+  const daily = main && main.budget ? dailyBudget(d, main.budget) : null;
+  $$('[data-dm]').forEach(el => {
+    const day = el.dataset.dm, c = main && main.unit != null ? main.day[day] || 0 : null, b = daily ? daily[day] : null;
+    const over = c != null && b != null && Math.round(c) > b;
+    const cost = c == null ? '—' : c ? num0(c) + (b == null ? '円' : '') : b == null ? '' : '0';
+    el.innerHTML = el.tagName === 'TD' ? `<span class="${over ? 'isover' : ''}">${cost}</span>${b == null ? '' : `<small>/ ${num0(b)}</small>`}`
+      : main.small && b == null ? '' : b == null && c == null ? '' : `<span class="${over ? 'isover' : ''}">${cost}</span>${b == null ? '' : ` / ${num0(b)}円`}`;
+  });
+  const live = $('#live');
+  if (live) live.innerHTML = d.depts.map(k => r[k]).filter(x => x.dept === d.board || x.min || x.budget).map(x => {
+    const has = x.unit != null, b = x.budget, over = has && b && Math.round(x.cost) > b, p = has && b ? Math.round(x.cost / b * 1000) / 10 : 0;
+    return `<div class="lv"><div class="row"><b class="grow">${h(x.dept)}</b><span class="muted">${hm(x.min)}</span></div>
+      ${has ? `<div><span class="big ${over ? 'isover' : ''}">${yen(x.cost)}</span>${b ? ` <span class="muted">/ 予算 ${yen(b)}</span>` : ''}</div>` : b ? `<div class="big">予算 ${yen(b)}</div>` : ''}
+      ${has && b ? `<div class="bar"><i class="${over ? 'o' : ''}" style="width:${Math.min(100, p)}%"></i></div><div class="${over ? 'isover' : ''}">予算の${p}%・${over ? yen(x.cost - b) + 'オーバー' : 'あと' + yen(b - x.cost)}</div>` : ''}
+      ${!b ? `<div class="muted" style="font-size:12px">予算が未設定です${me.isAdmin ? '（「管理」で売上目標と人件費率を入力）' : ''}</div>` : ''}
+      ${x.small ? '<div class="muted" style="font-size:12px">1名だけの事業所のため、見込み額は表示しません</div>' : !has ? `<div class="muted" style="font-size:12px">時間単価が未設定のため、見込み額を計算できません${me.isAdmin ? '（「管理」で入力）' : ''}</div>` : ''}</div>`; }).join('')
+    + `<p class="muted" style="font-size:12px;margin:8px 0 0">見込みは平均の時間単価による目安です。${d.money.bonus ? `時給の人の土日祝は＋${d.money.bonus}円で計算しています。` : ''}日割りは土日祝を平日の${d.money.weight}倍にしています。</p>`;
+  const st = $('#lvs');
+  if (st && main) { const over = main.unit != null && main.budget && Math.round(main.cost) > main.budget;
+    st.innerHTML = main.unit == null && !main.budget ? '' : `<span class="${over ? 'isover' : ''}">見込み ${main.unit == null ? '—' : yen(main.cost)}</span>${main.budget ? ` / 予算 ${yen(main.budget)}` : ''}`; }
+}
+/** 人件費カードの中身。サーバーが旧版のときは従来の表だけを出す */
+function moneyCard(d) {
+  const old = summaryTable(d.summary) + (S.dirty ? '<p class="warn" style="font-size:12px;margin:6px 0 0">※ 保存すると更新されます</p>' : '');
+  return d.money ? `<div id="live"></div><details style="margin-top:10px"><summary class="muted" style="cursor:pointer">保存済みシフトと打刻実績の集計</summary>${old}</details>` : old;
+}
 /* PC用：縦に日付、横にスタッフの一覧表 */
 const pcQuery = window.matchMedia('(min-width: 1000px)');
 pcQuery.addEventListener('change', () => { if (S.tab === 'make' && S.boardData && $('#pub') && !$('.modal')) drawMake(); });
@@ -460,8 +525,8 @@ function makePcHtml(d, mem, hours) {
   const H = S.home, sub = d.members.filter(m => m.submittedAt).length;
   const cnt = {}; S.draft.forEach(s => { (cnt[s.code] = cnt[s.code] || new Set()).add(s.date); });
   const rows = d.days.map(day => {
-    const c = wd(day), ss = S.draft.map((s, i) => Object.assign({ i }, s)).filter(s => s.date === day);
-    return `<tr class="${c === 6 ? 'sat' : c === 0 ? 'sun' : ''}"><th class="dt">${dlabel(day)}</th><td class="ct">${new Set(ss.map(s => s.code)).size || ''}</td>
+    const ss = S.draft.map((s, i) => Object.assign({ i }, s)).filter(s => s.date === day);
+    return `<tr class="${dayCls(d, day)}"><th class="dt">${dayLab(d, day)}</th><td class="ct">${new Set(ss.map(s => s.code)).size || ''}</td>${d.money ? `<td class="mn" data-dm="${day}"></td>` : ''}
       ${d.members.map(m => {
         const mine = ss.filter(s => s.code === m.code), ws = d.wishes.filter(w => w.date === day && w.code === m.code);
         const inner = mine.length ? mine.map(s => { const g = wishGap(s, m, d.wishes);
@@ -472,14 +537,14 @@ function makePcHtml(d, mem, hours) {
   }).join('');
   return `<div class="row"><h2>シフト作成</h2>${pickers(H.editBoards.map(b => b.board))}</div>
     <div class="lg"><span>点線の「希望」をクリック → そのままシフトに入る</span><span>紺色のシフトをクリック → 時間の変更・削除</span><span>空いているマスの「＋」→ 追加</span></div>
-    <div class="pc"><div class="pcg" id="pcg"><table><thead><tr><th class="dt">日付</th><th class="ct">人数</th>
+    <div class="pc"><div class="pcg" id="pcg"><table><thead><tr><th class="dt">日付</th><th class="ct">人数</th>${d.money ? '<th class="mn">人件費<small>/ 日割り予算</small></th>' : ''}
       ${d.members.map(m => `<th>${h(m.name)}<small>${cnt[m.code] ? cnt[m.code].size + '日・' + hm(hours[m.code]) : '0日'}</small><small>${m.submittedAt ? '希望 提出済' : '希望 未提出'}</small></th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>
     <div class="pc-side">
       <div class="card"><div>状態：<b>${d.state.status === '公開済' ? `公開済み（第${d.state.version}版）` : d.state.open ? '希望受付中' : '希望締切済み・作成中'}</b></div>
         <button class="btn ghost block sm" id="fillall" style="margin-top:10px">希望どおりに入れる（空いている所だけ）</button>
         <button class="btn block" id="save" style="margin-top:8px">保存${S.dirty ? '（未保存あり）' : ''}</button>
         <button class="btn green block" id="pub" style="margin-top:8px">公開してSlackに投稿</button></div>
-      <div class="card"><b>人件費の予算と見込み</b>${summaryTable(d.summary)}${S.dirty ? '<p class="warn" style="font-size:12px;margin:6px 0 0">※ 保存すると見込みが更新されます</p>' : ''}</div>
+      <div class="card"><b>${mlabel(d.month)}の人件費</b><div style="margin-top:8px">${moneyCard(d)}</div></div>
       <div class="card"><b>希望の提出 ${sub}/${d.members.length}人</b><label class="f">希望の締切日</label>
         <div class="row"><input type="date" id="dl" value="${h(d.state.deadline)}" style="width:auto"><button class="btn ghost sm" id="dlsave">変更</button></div></div>
     </div></div>`;
@@ -493,7 +558,7 @@ function editShift(d, mem, i, code, date) {
     const acct = s ? s.acct : m.depts.indexOf(d.board) >= 0 ? d.board : m.depts[0];
     const brs = [0, 30, 45, 60, 90]; if (brs.indexOf(br) < 0) brs.push(br);
     const el = document.createElement('div'); el.className = 'modal ed';
-    el.innerHTML = `<form class="sheet"><b style="font-size:16px">${h(m.name)}　${dlabel(date)}</b>
+    el.innerHTML = `<form class="sheet"><b style="font-size:16px">${h(m.name)}　${dayLab(d, date)}</b>
       <p class="muted" style="margin:4px 0 0">${ws.length ? '希望：' + ws.map(w => h(w.start + '-' + w.end) + (w.note ? '（' + h(w.note) + '）' : '')).join('、') : m.submittedAt ? 'この日の希望は出ていません' : '希望は未提出です'}</p>
       <div class="tline"><div><label class="f">開始</label><input type="time" id="e1" value="${h(st)}" required></div><div><label class="f">終了</label><input type="time" id="e2" value="${h(en)}" required></div></div>
       <label class="f">休憩</label><select id="e3">${brs.map(v => `<option value="${v}" ${v === br ? 'selected' : ''}>${v}分</option>`).join('')}</select>
@@ -530,11 +595,11 @@ function drawMake() {
       <label class="f">希望の締切日</label><div class="row"><input type="date" id="dl" value="${h(d.state.deadline)}" style="width:auto"><button class="btn ghost sm" id="dlsave">締切を変更</button></div>
       <h3>希望の提出状況（${sub}/${d.members.length}人）</h3>
       <div class="chips">${d.members.map(m => `<span class="badge ${m.submittedAt ? 'b-承認済' : ''}">${h(first(m.name))} ${m.submittedAt ? '提出済' : '未提出'}${hours[m.code] ? '・' + hm(hours[m.code]) : ''}</span>`).join('')}</div></div>
-    <div class="card"><h3 style="margin-top:0">人件費の予算と見込み</h3>${summaryTable(d.summary)}${S.dirty ? '<p class="warn" style="font-size:12px">※ 保存すると見込みが更新されます</p>' : ''}</div>
+    <div class="card"><h3 style="margin-top:0">${mlabel(d.month)}の人件費</h3>${moneyCard(d)}</div>
     <div class="card"><div class="row"><button class="btn ghost sm" id="fillall">希望どおりに入れる（まだ入っていない人・日だけ）</button></div>
     ${d.days.map(day => {
-      const c = wd(day), ws = d.wishes.filter(w => w.date === day), ss = S.draft.map((s, i) => Object.assign({ i }, s)).filter(s => s.date === day);
-      return `<div class="day ${c === 6 ? 'sat' : c === 0 ? 'sun' : ''}"><div class="dh"><b>${dlabel(day)}</b><small>${ss.length}人</small></div>
+      const ws = d.wishes.filter(w => w.date === day), ss = S.draft.map((s, i) => Object.assign({ i }, s)).filter(s => s.date === day);
+      return `<div class="day ${dayCls(d, day)}"><div class="dh"><b>${dayLab(d, day)}</b><small>${ss.length}人</small><span class="dmn muted" data-dm="${day}"></span></div>
         ${ws.length ? `<div class="wchips">${ws.map(w => { const used = ss.some(s => s.code === w.code); return `<button class="wchip ${used ? 'used' : ''}" data-w="${h(w.code)}|${day}|${h(w.start)}|${h(w.end)}" ${used ? 'disabled' : ''}>希望 ${h(first(w.name))} ${h(w.start)}-${h(w.end)}${w.note ? '・' + h(w.note) : ''}</button>`; }).join('')}</div>` : ''}
         ${ss.map(s => { const m = mem[s.code] || { depts: [] }; return `<div class="srow" data-i="${s.i}"><span class="nm">${h(first(s.name))}</span>
           <input type="time" data-f="start" value="${h(s.start)}"><input type="time" data-f="end" value="${h(s.end)}">
@@ -542,9 +607,10 @@ function drawMake() {
           ${m.depts && m.depts.length > 1 ? `<span></span><select data-f="acct" class="acct">${m.depts.map(x => `<option value="${h(x)}" ${x === s.acct ? 'selected' : ''}>計上：${h(x)}</option>`).join('')}</select>` : ''}</div>`; }).join('')}
         <div class="row" style="margin-top:6px"><select data-add="${day}" style="width:auto;padding:6px 8px;font-size:13px"><option value="">＋ 人を追加</option>${d.members.map(m => `<option value="${h(m.code)}">${h(m.name)}</option>`).join('')}</select></div></div>`;
     }).join('')}</div>
-    <div class="stick"><button class="btn ghost grow" id="save">保存${S.dirty ? '（未保存あり）' : ''}</button><button class="btn green grow" id="pub">公開してSlackに投稿</button></div>`;
+    <div class="stick">${d.money ? '<div class="lvs" id="lvs"></div>' : ''}<button class="btn ghost grow" id="save">保存${S.dirty ? '（未保存あり）' : ''}</button><button class="btn green grow" id="pub">公開してSlackに投稿</button></div>`;
   bindPickers(async () => { if (S.dirty && !await ask('保存していない変更があります。破棄して移動しますか？', { ok: '移動する' })) return drawMake(); tabMake().catch(fail); });
-  const mark = () => { S.dirty = true; const b = $('#save'); if (b) b.textContent = '保存（未保存あり）'; };
+  const mark = () => { S.dirty = true; const b = $('#save'); if (b) b.textContent = '保存（未保存あり）'; paintMoney(); };
+  paintMoney();
   $$('.srow').forEach(r => {
     const s = S.draft[+r.dataset.i];
     $$('[data-f]', r).forEach(inp => inp.onchange = () => { s[inp.dataset.f] = inp.dataset.f === 'breakMin' ? +inp.value : inp.value; mark(); });
@@ -612,7 +678,7 @@ async function tabAdmin() {
   const prev = addM(S.home.thisMonth, -1);
   $('#main').innerHTML = `<h2>管理</h2>${pickers([], { months: [addM(S.home.thisMonth, -2), prev, S.home.thisMonth, S.home.nextMonth, addM(S.home.nextMonth, 1)] })}
   <details class="sec" open><summary>${mlabel(a.month)}の人件費予算</summary><div class="body">
-    <p class="muted">売上目標 × 人件費率 ＝ 人件費の予算目標になります。<br>「時間単価」は、店長・バックオフィスの画面でシフト計画の人件費を出すための1時間あたりの平均人件費です（個人の時給が逆算されないよう、月の中では固定します）。空欄なら前月の実績から自動で決まります。</p>
+    <p class="muted">売上目標 × 人件費率 ＝ 人件費の予算目標になります。<br>「時間単価」は、シフトを組みながら人件費の見込みを出すための1時間あたりの平均人件費です（個人の時給が分からないように、平均で計算します）。土日祝の時給加算は別に足されるので、平日の金額を入れてください。空欄なら前月の実績から自動で決まります。</p>
     <div class="grid"><table class="t"><tr><th>事業所</th><th>売上目標（円）</th><th>人件費率（%）</th><th class="num">予算</th><th>時間単価（円）</th></tr>
     ${a.budgets.map(b => `<tr data-bd="${h(b.dept)}"><td>${h(b.dept)}</td><td><input type="text" inputmode="numeric" data-s value="${b.sales === '' ? '' : (+b.sales).toLocaleString()}" style="min-width:110px"></td>
       <td><input type="text" inputmode="decimal" data-r value="${h(b.rate)}" style="min-width:60px"></td><td class="num" data-bv>${b.sales !== '' && b.rate !== '' ? yen(b.sales * b.rate / 100) : ''}</td>
@@ -634,7 +700,8 @@ async function tabAdmin() {
     <h3>最近の記録</h3>${a.logs.length ? `<ul class="tl">${a.logs.map(l => `<li><span>${h(l.日時.slice(5, 16))} ${h(l.種類)}（${h(l.対象)}）</span><span class="${l.結果 === '成功' ? 'ok' : 'warn'}">${h(l.結果.slice(0, 30))}</span></li>`).join('')}</ul>` : '<p class="muted">まだありません</p>'}</div></details>
   <details class="sec"><summary>設定</summary><div class="body">
     ${[['WISH_DEADLINE_DAY', '希望締切（前月の何日）'], ['MGMT_START_MONTH', '管理会計に書き込む最初の月（YYYY-MM）'], ['MGMT_SYNC_DAY', '前月分を書き込む日'],
-      ['WELFARE_RATE', '法定福利費の見込み率（給与明細がない人）'], ['EMP_INS_RATE', '雇用保険の会社負担率'], ['WC_RATE', '労災保険率'], ['CHILD_RATE', '子ども・子育て拠出金率']]
+      ['WELFARE_RATE', '法定福利費の見込み率（給与明細がない人）'], ['EMP_INS_RATE', '雇用保険の会社負担率'], ['WC_RATE', '労災保険率'], ['CHILD_RATE', '子ども・子育て拠出金率'],
+      ['HOLIDAY_WEIGHT', '日割り予算：土日祝は平日の何倍か'], ['HOLIDAY_BONUS', '土日祝の時給加算（円・時給の人だけ）'], ['HOLIDAY_BONUS_DEPTS', '土日祝加算の対象事業所（カンマ区切り）']].filter(([k]) => st[k] !== undefined)
       .map(([k, l]) => `<label class="f">${l}</label><input type="text" data-k="${k}" value="${h(st[k])}">`).join('')}
     <label class="f">シフト表と投稿先（JSON）</label><textarea class="code" data-k="SHIFT_BOARDS">${h(JSON.stringify(JSON.parse(st.SHIFT_BOARDS), null, 1))}</textarea>
     <label class="f">管理会計シート（事業所 → スプレッドシートID）</label><textarea class="code" data-k="MGMT_SHEETS">${h(JSON.stringify(JSON.parse(st.MGMT_SHEETS), null, 1))}</textarea>
