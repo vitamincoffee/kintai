@@ -1,0 +1,23 @@
+{
+    "name":  "VITAMIN 勤怠アプリ",
+    "short_name":  "VITAMIN 勤怠アプリ",
+    "lang":  "ja",
+    "start_url":  "/kintai/",
+    "id":  "/kintai/",
+    "scope":  "/kintai/",
+    "display":  "standalone",
+    "background_color":  "#f4f4f4",
+    "theme_color":  "#f4f4f4",
+    "icons":  [
+                  {
+                      "type":  "image/png",
+                      "sizes":  "192x192",
+                      "src":  "icon-192.png"
+                  },
+                  {
+                      "type":  "image/png",
+                      "sizes":  "512x512",
+                      "src":  "icon-512.png"
+                  }
+              ]
+}

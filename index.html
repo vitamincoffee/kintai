@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>勤怠アプリ</title>
+<title>VITAMIN 勤怠アプリ</title>
 <style>
   :root {
     /* モノクロ基調 ＋ アクセントにビタミンカラーの黄緑 */
@@ -110,6 +110,7 @@
   .logo b::after { content: ''; display: block; width: 36px; height: 4px; border-radius: 2px; background: var(--accent); margin: 8px auto 6px; }
   details.sec { background: #fff; border-radius: var(--radius); box-shadow: var(--shadow); margin-bottom: 12px; }
   details.sec > summary { padding: 14px 16px; cursor: pointer; font-weight: 700; list-style: none; display: flex; justify-content: space-between; }
+  details.sec > summary::-webkit-details-marker { display: none; }
   details.sec > summary::after { content: '▾'; color: var(--muted); }
   details.sec[open] > summary::after { content: '▴'; }
   details.sec > .body { padding: 0 16px 16px; }
@@ -118,9 +119,19 @@
   pre.prev { white-space: pre-wrap; background: #f7f7f7; border: 1px solid var(--line); border-radius: 10px; padding: 12px; font-size: 12px; max-height: 360px; overflow: auto; }
   .ok { color: var(--accent-dark); }
   .check { display: flex; align-items: center; gap: 8px; margin-top: 12px; font-size: 14px; }
+  /* iPhone・iPad：入力欄を押したときの自動拡大と、日付欄のはみ出しを防ぐ */
+  @supports (-webkit-touch-callout: none) {
+    input, select, textarea { font-size: 16px; }
+    input[type=date], input[type=time], input[type=month] { -webkit-appearance: none; appearance: none; min-width: 0; min-height: 46px; }
+    input::-webkit-date-and-time-value { text-align: left; }
+  }
 </style>
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="蜍､諤">
+<meta name="apple-mobile-web-app-title" content="VITAMIN 勤怠アプリ">
+<meta name="application-name" content="VITAMIN 勤怠アプリ">
+<link rel="apple-touch-icon" sizes="180x180" href="icon-180.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#f4f4f4">
 <script>window.KINTAI_API_URL = 'https://script.google.com/macros/s/AKfycbwe4DgTglouHBQ9JnrzbWL_gcLfmpZs_r4z8jNoKexuVFiZGjSN6RXYXbbEsdtynSo/exec';</script>
@@ -130,10 +141,40 @@
 <div id="toast" class="toast"></div>
 <div id="loading" class="loading"><div class="spin"></div></div>
 
+<noscript>このアプリを使うには、ブラウザのJavaScriptをオンにしてください。</noscript>
 <script>
+window.addEventListener('error', function (e) {
+  var r = document.getElementById('root');
+  if (r && !r.innerHTML) r.innerHTML = '<div class="wrap"><div class="card"><b>画面を表示できませんでした</b><p class="muted">この画面のスクリーンショットを管理者に送ってください。</p><p class="muted" id="errm"></p></div></div>';
+  var m = document.getElementById('errm'); if (m) m.textContent = (e.message || '不明なエラー') + '｜' + navigator.userAgent;
+});
+</script>
+<script>
+// Safari の設定（すべてのCookieをブロック など）で保存領域が使えないと例外になるため、その場合は画面を開いている間だけ覚えておく
+const store = (() => {
+  const mem = {}; let ls = null;
+  try { ls = window.localStorage; ls.setItem('kt_test', '1'); ls.removeItem('kt_test'); } catch (e) { ls = null; }
+  return {
+    blocked: !ls,
+    getItem: (k) => { try { if (ls) return ls.getItem(k); } catch (e) { /* noop */ } return k in mem ? mem[k] : null; },
+    setItem: (k, v) => { mem[k] = String(v); try { if (ls) ls.setItem(k, v); } catch (e) { /* noop */ } },
+    removeItem: (k) => { delete mem[k]; try { if (ls) ls.removeItem(k); } catch (e) { /* noop */ } },
+  };
+})();
+const STORE_NOTE = store.blocked ? '<p class="warn" style="font-size:13px;text-align:center">この端末の設定ではログイン情報を保存できないため、開くたびにログインが必要です。iPhoneの「設定」→「アプリ」→「Safari」→「詳細」で「すべてのCookieをブロック」をオフにすると保存されます</p>' : '';
+// 読み取りだけの処理は、通信が一瞬切れても1回だけやり直す（打刻や申請は二重になるのでやり直さない）
+const RETRY = ['boot', 'me', 'shiftHome'];
+async function sendCall(fn, args) {
+  try { return await rawCall(fn, args); } catch (e) {
+    if (RETRY.indexOf(fn) < 0) throw e;
+    await new Promise(r => setTimeout(r, 900));
+    return rawCall(fn, args);
+  }
+}
+const half = (v) => String(v || '').normalize('NFKC').trim(); // 全角で入力されたコードを半角にそろえる
 const S = {
-  token: localStorage.getItem('kt_token') || '',
-  shared: localStorage.getItem('kt_shared') === '1',
+  token: store.getItem('kt_token') || '',
+  shared: store.getItem('kt_shared') === '1',
   me: null, tab: 'punch', sel: {}, admin: null, pendingCount: 0,
 };
 const $ = (s, el) => (el || document).querySelector(s);
@@ -165,9 +206,9 @@ async function call(fn, args, quiet) {
   if (!quiet) { loadingN++; $('#loading').classList.add('show'); }
   let r;
   try {
-    r = await rawCall(fn, args);
+    r = await sendCall(fn, args);
   } catch (e) {
-    throw new Error(e && e.message && e.message !== 'Failed to fetch' ? e.message : '通信できませんでした。電波の良い場所でもう一度お試しください');
+    throw new Error(e && /^通信エラー/.test(e.message) ? e.message : '通信できませんでした。電波の良い場所でもう一度お試しください');
   } finally {
     if (!quiet && --loadingN <= 0) { loadingN = 0; $('#loading').classList.remove('show'); }
   }
@@ -200,7 +241,7 @@ function ask(msg, opt) {
     const f = m.querySelector('#askv'); if (f) f.focus();
   });
 }
-function clearSession() { S.token = ''; S.me = null; localStorage.removeItem('kt_token'); }
+function clearSession() { S.token = ''; S.me = null; store.removeItem('kt_token'); }
 
 /* ---------- 起動・ログイン ---------- */
 async function boot() {
@@ -222,18 +263,18 @@ function renderLogin(company) {
       <label class="check"><input id="ls" type="checkbox" ${S.shared ? 'checked' : ''}> 共用端末（打刻のあと自動でログアウト）</label>
       <div style="margin-top:16px"><button class="btn block" id="lb">ログイン</button></div>
     </div>
-    <p class="muted" style="text-align:center">はじめての方は、従業員コードだけ入れて「ログイン」を押すとPINを決める画面になります。<br>PINを忘れた場合は管理者にリセットを依頼してください</p>
+    <p class="muted" style="text-align:center">はじめての方は、従業員コードだけ入れて「ログイン」を押すとPINを決める画面になります。<br>PINを忘れた場合は管理者にリセットを依頼してください</p>${STORE_NOTE}
   </div></div>`;
   const done = (token, shared) => {
     S.token = token; S.shared = shared;
-    localStorage.setItem('kt_token', token); localStorage.setItem('kt_shared', shared ? '1' : '0');
+    store.setItem('kt_token', token); store.setItem('kt_shared', shared ? '1' : '0');
     S.tab = 'punch'; return loadMe();
   };
   const go = async () => {
     try {
-      const shared = $('#ls').checked, code = $('#lc').value.trim();
+      const shared = $('#ls').checked, code = half($('#lc').value);
       if (!code) return toast('従業員コードを入力してください', true);
-      const r = await call('login', { code, pin: $('#lp').value, shared });
+      const r = await call('login', { code, pin: half($('#lp').value), shared });
       if (r.needsPin) return renderCreatePin(code, r.name, shared, done);
       await done(r.token, shared);
     } catch (e) { fail(e); }
@@ -278,7 +319,7 @@ function renderSetup() {
   $('#sb').onclick = async () => {
     try {
       const r = await call('setupFirstAdmin', { code: $('#sc').value, name: $('#sn').value, pin: $('#sp').value });
-      S.token = r.token; localStorage.setItem('kt_token', r.token); S.tab = 'admin'; await loadMe();
+      S.token = r.token; store.setItem('kt_token', r.token); S.tab = 'admin'; await loadMe();
     } catch (e) { fail(e); }
   };
 }
@@ -679,7 +720,7 @@ function drawAdmin(open) {
     try { toast(await call('reportSend', { month: $('#rm').value })); tabAdmin(); } catch (e) { fail(e); }
   };
   // freee
-  $('#fau').onclick = async () => { try { window.open(await call('freeeAuthUrl'), '_blank'); } catch (e) { fail(e); } };
+  $('#fau').onclick = async () => { try { const u = await call('freeeAuthUrl'); if (!window.open(u, '_blank')) location.href = u; } catch (e) { fail(e); } };
   $('#fex').onclick = async () => { try { toast(await call('freeeExchange', { code: $('#fcd').value })); tabAdmin(); } catch (e) { fail(e); } };
   $('#fem').onclick = async () => {
     try {
