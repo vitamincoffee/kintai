@@ -787,9 +787,11 @@ function empModal(e) {
   m.querySelector('#ex').onclick = () => m.remove();
   m.onclick = (ev) => { if (ev.target === m) m.remove(); };
   m.querySelector('#esv').onclick = async () => {
+    const picked = [...m.querySelectorAll('#edp .chip.on')].map(c => c.dataset.v);
     const a = {
       isNew, code: $('#ec', m).value, name: $('#en', m).value, role: $('#er', m).value,
-      depts: [...m.querySelectorAll('#edp .chip.on')].map(c => c.dataset.v),
+      // 先頭の事業所は打刻の初期値などに使うので、登録済みの並びを保ち、追加分は後ろに付ける
+      depts: e.depts.filter(d => picked.indexOf(d) >= 0).concat(picked.filter(d => e.depts.indexOf(d) < 0)),
       mgrDepts: [...m.querySelectorAll('#emg .chip.on')].map(c => c.dataset.v),
       slackId: $('#es', m).value, freeeId: $('#efr', m).value, active: $('#ea', m).checked,
       resetPin: !!($('#erp', m) && $('#erp', m).checked),
