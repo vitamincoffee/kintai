@@ -762,6 +762,8 @@ function empModal(e) {
   m.innerHTML = `<div class="sheet">
     <h2 style="margin-top:0">${isNew ? '従業員を追加' : '従業員を編集'}</h2>
     <label class="f">従業員コード（freeeの従業員番号・ログインID）</label><input type="text" id="ec" value="${h(e.code)}" ${isNew ? '' : 'readonly'}>
+    ${isNew ? '<div class="muted" style="margin-top:4px">まだ番号が決まっていないときは、仮のコードで登録できます（あとから変更できます）</div>'
+      : '<details style="margin-top:6px"><summary class="muted" style="cursor:pointer">従業員コードを変更する</summary><div class="row" style="margin-top:8px"><input type="text" id="ecn" class="grow" style="width:auto" placeholder="新しいコード" autocapitalize="off"><button class="btn ghost sm" id="ecb">変更</button></div><div class="muted" style="margin-top:4px">これまでの打刻・申請・シフトの記録とPINは、新しいコードに引き継がれます。変更後、本人に新しいコードを伝えてください。</div></details>'}
     <label class="f">氏名</label><input type="text" id="en" value="${h(e.name)}">
     <label class="f">所属事業所（複数可）</label>
     <div class="chips" id="edp">${A.depts.map(d => `<button class="chip ${e.depts.indexOf(d.name) >= 0 ? 'on' : ''}" data-v="${h(d.name)}">${h(d.name)}${d.active ? '' : '（無効）'}</button>`).join('')}</div>
@@ -785,6 +787,12 @@ function empModal(e) {
   m.querySelectorAll('#edp .chip, #emg .chip').forEach(c => c.onclick = () => c.classList.toggle('on'));
   m.querySelector('#er').onchange = () => { m.querySelector('#emgw').style.display = $('#er', m).value === '店長' ? 'block' : 'none'; };
   m.querySelector('#ex').onclick = () => m.remove();
+  if (!isNew) m.querySelector('#ecb').onclick = async () => {
+    const nc = half($('#ecn', m).value).trim();
+    if (!nc) return toast('新しいコードを入力してください', true);
+    if (!(await ask(e.name + ' さんの従業員コードを「' + e.code + '」から「' + nc + '」に変更します。よろしいですか？', { ok: '変更する' }))) return;
+    try { A.employees = await call('renameEmployee', { code: e.code, newCode: nc }); m.remove(); drawAdmin('emp'); toast('従業員コードを変更しました'); reloadMe(); } catch (err) { fail(err); }
+  };
   m.onclick = (ev) => { if (ev.target === m) m.remove(); };
   m.querySelector('#esv').onclick = async () => {
     const picked = [...m.querySelectorAll('#edp .chip.on')].map(c => c.dataset.v);
