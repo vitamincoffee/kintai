@@ -171,6 +171,36 @@
   .stick { position: sticky; bottom: 64px; z-index: 4; background: rgba(166,206,57,.96); padding: 10px 0; display: flex; gap: 8px; }
   .flag { display: inline-block; font-size: 11px; border-radius: 5px; padding: 0 6px; margin: 1px; background: var(--danger-soft); color: var(--danger); }
   .flag.n { background: #eee; color: #444; }
+  /* PC用のシフト作成画面（幅1000px以上） */
+  .wrap.pcw { max-width: 1560px; padding-bottom: 76px; }
+  .wrap.pcw h2 { margin: 6px 0 10px; }
+  .pc { display: flex; gap: 16px; align-items: flex-start; }
+  .pc-side { width: 330px; flex: none; }
+  .pc-side .card { padding: 14px; margin-bottom: 12px; }
+  .pc-side table.t { font-size: 12px; }
+  .pcg { flex: 1; min-width: 0; background: #fff; border-radius: var(--radius); box-shadow: var(--shadow); overflow: auto; max-height: calc(100vh - 210px); min-height: 320px; }
+  .pcg table { border-collapse: separate; border-spacing: 0; width: 100%; font-size: 12px; font-variant-numeric: tabular-nums; }
+  .pcg th, .pcg td { border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: 3px 4px; text-align: center; }
+  .pcg thead th { position: sticky; top: 0; z-index: 2; background: #111; color: #fff; padding: 8px 6px; min-width: 104px; font-size: 13px; line-height: 1.35; }
+  .pcg thead th small { display: block; font-weight: 500; font-size: 11px; opacity: .85; }
+  .pcg th.dt { position: sticky; left: 0; z-index: 1; background: #fafafa; text-align: left; white-space: nowrap; min-width: 82px; padding: 3px 8px; }
+  .pcg thead th.dt { z-index: 3; background: #111; }
+  .pcg thead th.ct, .pcg td.ct { min-width: 44px; width: 44px; font-weight: 700; }
+  .pcg tr.sat th.dt { background: var(--accent-soft); color: var(--accent); }
+  .pcg tr.sun th.dt { background: var(--danger-soft); color: var(--danger); }
+  .pcg td.c { height: 34px; cursor: pointer; }
+  .pcg td.c:hover { background: #f4f4f4; }
+  .pcg button { display: block; width: 100%; border-radius: 7px; padding: 5px 4px; font-size: 12px; cursor: pointer; white-space: nowrap; }
+  .pcg button + button { margin-top: 3px; }
+  .pcg .sh { border: 1px solid var(--accent); background: var(--accent); color: #fff; font-weight: 600; }
+  .pcg .sh small { display: block; font-size: 10px; font-weight: 500; }
+  .pcg .sh .ng { color: #ffc3ab; font-weight: 700; }
+  .pcg .ws { border: 1px dashed #8a8a8a; background: #fff; color: #444; }
+  .pcg .ws:hover { background: var(--accent-soft); border-color: var(--accent); }
+  .pcg .add { border: 0; background: none; color: #bbb; opacity: 0; }
+  .pcg td.c:hover .add, .pcg .add:focus { opacity: 1; }
+  .lg { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--on-bg); margin: 0 0 8px; }
+  @media (min-width: 1000px) { body:has(.pcw) header.top .in, body:has(.pcw) nav.tabs .in { max-width: 1560px; } .modal.ed { align-items: center; } .modal.ed .sheet { max-width: 420px; border-radius: 18px; } }
   textarea.code { font-family: ui-monospace, Consolas, monospace; font-size: 12px; min-height: 120px; }
 </style>
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -311,7 +341,10 @@ function render() {
     <a class="link" href="../">勤怠アプリへ</a><button class="link" id="lo">ログアウト</button></div></header>
   <div class="wrap wide" id="main"></div>
   <nav class="tabs"><div class="in wide">${tabs().map(([k, n]) => `<button data-t="${k}" class="${S.tab === k ? 'on' : ''}">${n}${k === 'view' && unseen() ? '<span class="dot">新</span>' : ''}</button>`).join('')}</div></nav>`;
-  $$('nav.tabs button').forEach(b => b.onclick = () => { S.tab = b.dataset.t; render(); });
+  $$('nav.tabs button').forEach(b => b.onclick = async () => {
+    if (S.dirty && !await ask('保存していないシフトがあります。破棄して移動しますか？', { ok: '移動する' })) return;
+    S.dirty = false; S.tab = b.dataset.t; render();
+  });
   $('#lo').onclick = async () => { try { await call('logout', {}, true); } catch (e) { /* noop */ } S.token = ''; store.removeItem('kt_token'); renderLogin(); };
   ({ view: tabView, wish: tabWish, make: tabMake, cost: tabCost, admin: tabAdmin })[S.tab]().catch(fail);
 }
@@ -411,12 +444,88 @@ async function tabMake() {
   S.draft = d.shifts.map(s => Object.assign({}, s)); S.boardData = d; S.dirty = false;
   drawMake();
 }
+/* PC用：縦に日付、横にスタッフの一覧表 */
+const pcQuery = window.matchMedia('(min-width: 1000px)');
+pcQuery.addEventListener('change', () => { if (S.tab === 'make' && S.boardData && $('#pub') && !$('.modal')) drawMake(); });
+window.addEventListener('beforeunload', (e) => { if (S.dirty) { e.preventDefault(); e.returnValue = ''; } });
+/** 提出された希望と合わないシフトの印（希望をまだ出していない人は判定しない） */
+function wishGap(s, m, wishes) {
+  if (!m || !m.submittedAt) return '';
+  const ws = wishes.filter(w => w.date === s.date && w.code === s.code);
+  if (!ws.length) return '希望なし';
+  const a = toMin(s.start), b = a + spanMin(s.start, s.end);
+  return ws.some(w => { const x = toMin(w.start); return a >= x && b <= x + spanMin(w.start, w.end); }) ? '' : '希望外の時間';
+}
+function makePcHtml(d, mem, hours) {
+  const H = S.home, sub = d.members.filter(m => m.submittedAt).length;
+  const cnt = {}; S.draft.forEach(s => { (cnt[s.code] = cnt[s.code] || new Set()).add(s.date); });
+  const rows = d.days.map(day => {
+    const c = wd(day), ss = S.draft.map((s, i) => Object.assign({ i }, s)).filter(s => s.date === day);
+    return `<tr class="${c === 6 ? 'sat' : c === 0 ? 'sun' : ''}"><th class="dt">${dlabel(day)}</th><td class="ct">${new Set(ss.map(s => s.code)).size || ''}</td>
+      ${d.members.map(m => {
+        const mine = ss.filter(s => s.code === m.code), ws = d.wishes.filter(w => w.date === day && w.code === m.code);
+        const inner = mine.length ? mine.map(s => { const g = wishGap(s, m, d.wishes);
+          return `<button class="sh" data-ed="${s.i}">${h(s.start)}-${h(s.end)}${s.acct && s.acct !== d.board ? `<small>${h(s.acct)}</small>` : ''}${g ? `<small class="ng">${g}</small>` : ''}</button>`; }).join('')
+          : ws.length ? ws.map(w => `<button class="ws" data-w="${h(w.code)}|${day}|${h(w.start)}|${h(w.end)}" title="${h(w.note || 'クリックで入れる')}">希望 ${h(w.start)}-${h(w.end)}${w.note ? ' ✎' : ''}</button>`).join('')
+          : `<button class="add" data-new="${h(m.code)}|${day}" aria-label="${h(m.name)} ${dlabel(day)}に追加">＋</button>`;
+        return `<td class="c">${inner}</td>`; }).join('')}</tr>`;
+  }).join('');
+  return `<div class="row"><h2>シフト作成</h2>${pickers(H.editBoards.map(b => b.board))}</div>
+    <div class="lg"><span>点線の「希望」をクリック → そのままシフトに入る</span><span>紺色のシフトをクリック → 時間の変更・削除</span><span>空いているマスの「＋」→ 追加</span></div>
+    <div class="pc"><div class="pcg" id="pcg"><table><thead><tr><th class="dt">日付</th><th class="ct">人数</th>
+      ${d.members.map(m => `<th>${h(m.name)}<small>${cnt[m.code] ? cnt[m.code].size + '日・' + hm(hours[m.code]) : '0日'}</small><small>${m.submittedAt ? '希望 提出済' : '希望 未提出'}</small></th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>
+    <div class="pc-side">
+      <div class="card"><div>状態：<b>${d.state.status === '公開済' ? `公開済み（第${d.state.version}版）` : d.state.open ? '希望受付中' : '希望締切済み・作成中'}</b></div>
+        <button class="btn ghost block sm" id="fillall" style="margin-top:10px">希望どおりに入れる（空いている所だけ）</button>
+        <button class="btn block" id="save" style="margin-top:8px">保存${S.dirty ? '（未保存あり）' : ''}</button>
+        <button class="btn green block" id="pub" style="margin-top:8px">公開してSlackに投稿</button></div>
+      <div class="card"><b>人件費の予算と見込み</b>${summaryTable(d.summary)}${S.dirty ? '<p class="warn" style="font-size:12px;margin:6px 0 0">※ 保存すると見込みが更新されます</p>' : ''}</div>
+      <div class="card"><b>希望の提出 ${sub}/${d.members.length}人</b><label class="f">希望の締切日</label>
+        <div class="row"><input type="date" id="dl" value="${h(d.state.deadline)}" style="width:auto"><button class="btn ghost sm" id="dlsave">変更</button></div></div>
+    </div></div>`;
+}
+/** シフト1件の編集。i が null なら新規。戻り値は変更があったか */
+function editShift(d, mem, i, code, date) {
+  return new Promise((resolve) => {
+    const s = i == null ? null : S.draft[i]; code = s ? s.code : code; date = s ? s.date : date;
+    const m = mem[code] || { depts: [], name: s ? s.name : '' }, ws = d.wishes.filter(w => w.date === date && w.code === code);
+    const st = s ? s.start : S.st.lastStart || '10:00', en = s ? s.end : S.st.lastEnd || '18:00', br = s ? +s.breakMin : defBreak(st, en);
+    const acct = s ? s.acct : m.depts.indexOf(d.board) >= 0 ? d.board : m.depts[0];
+    const brs = [0, 30, 45, 60, 90]; if (brs.indexOf(br) < 0) brs.push(br);
+    const el = document.createElement('div'); el.className = 'modal ed';
+    el.innerHTML = `<form class="sheet"><b style="font-size:16px">${h(m.name)}　${dlabel(date)}</b>
+      <p class="muted" style="margin:4px 0 0">${ws.length ? '希望：' + ws.map(w => h(w.start + '-' + w.end) + (w.note ? '（' + h(w.note) + '）' : '')).join('、') : m.submittedAt ? 'この日の希望は出ていません' : '希望は未提出です'}</p>
+      <div class="tline"><div><label class="f">開始</label><input type="time" id="e1" value="${h(st)}" required></div><div><label class="f">終了</label><input type="time" id="e2" value="${h(en)}" required></div></div>
+      <label class="f">休憩</label><select id="e3">${brs.map(v => `<option value="${v}" ${v === br ? 'selected' : ''}>${v}分</option>`).join('')}</select>
+      ${m.depts.length > 1 ? `<label class="f">人件費の計上先</label><select id="e4">${m.depts.map(x => `<option ${x === acct ? 'selected' : ''}>${h(x)}</option>`).join('')}</select>` : ''}
+      <div class="row" style="margin-top:16px">${s ? '<button type="button" class="btn red sm" id="edel">削除</button>' : ''}<span class="grow"></span>
+        <button type="button" class="btn ghost sm" id="ecan">キャンセル</button><button type="submit" class="btn sm">決定</button></div></form>`;
+    const done = (v) => { document.removeEventListener('keydown', esc); el.remove(); resolve(v); };
+    const esc = (e) => { if (e.key === 'Escape') done(false); };
+    document.addEventListener('keydown', esc); document.body.appendChild(el);
+    let brTouched = !!s; $('#e3', el).onchange = () => { brTouched = true; };
+    const auto = () => { if (!brTouched && $('#e1', el).value && $('#e2', el).value) $('#e3', el).value = defBreak($('#e1', el).value, $('#e2', el).value); };
+    $('#e1', el).onchange = auto; $('#e2', el).onchange = auto;
+    el.onmousedown = (e) => { if (e.target === el) done(false); };
+    $('#ecan', el).onclick = () => done(false);
+    if (s) $('#edel', el).onclick = () => { S.draft.splice(i, 1); done(true); };
+    $('form', el).onsubmit = (e) => { e.preventDefault();
+      const v = { start: $('#e1', el).value, end: $('#e2', el).value, breakMin: +$('#e3', el).value, acct: $('#e4', el) ? $('#e4', el).value : acct };
+      if (spanMin(v.start, v.end) > 960) { toast('勤務が16時間を超えています。時刻を確認してください', true); return; }
+      S.st.lastStart = v.start; S.st.lastEnd = v.end;
+      if (s) Object.assign(s, v); else S.draft.push(Object.assign({ date, code, name: m.name }, v));
+      done(true); };
+    $('#e1', el).focus();
+  });
+}
 function drawMake() {
+  const pc = pcQuery.matches, old = $('#pcg'), pos = old ? [old.scrollTop, old.scrollLeft] : null;
+  $('#main').classList.toggle('pcw', pc);
   const d = S.boardData, H = S.home;
   const mem = {}; d.members.forEach(m => mem[m.code] = m);
   const sub = d.members.filter(m => m.submittedAt).length;
   const hours = {}; S.draft.forEach(s => { hours[s.code] = (hours[s.code] || 0) + spanMin(s.start, s.end) - (+s.breakMin || 0); });
-  $('#main').innerHTML = `<h2>シフト作成</h2>${pickers(H.editBoards.map(b => b.board))}
+  $('#main').innerHTML = pc ? makePcHtml(d, mem, hours) : `<h2>シフト作成</h2>${pickers(H.editBoards.map(b => b.board))}
     <div class="card"><div class="row"><div class="grow">状態：<b>${d.state.status === '公開済' ? `公開済み（第${d.state.version}版・${h(d.state.publishedAt)}）` : d.state.open ? '希望受付中' : '希望締切済み・作成中'}</b></div></div>
       <label class="f">希望の締切日</label><div class="row"><input type="date" id="dl" value="${h(d.state.deadline)}" style="width:auto"><button class="btn ghost sm" id="dlsave">締切を変更</button></div>
       <h3>希望の提出状況（${sub}/${d.members.length}人）</h3>
@@ -445,6 +554,13 @@ function drawMake() {
     S.draft.push({ date, code, name: m.name, start: st, end: en, breakMin: defBreak(st, en), acct: m.depts.indexOf(d.board) >= 0 ? d.board : m.depts[0] }); S.dirty = true; };
   $$('[data-w]').forEach(b => b.onclick = () => { const [c, dt, st, en] = b.dataset.w.split('|'); add(c, dt, st, en); drawMake(); });
   $$('[data-add]').forEach(sel => sel.onchange = () => { if (!sel.value) return; add(sel.value, sel.dataset.add); drawMake(); });
+  if (pc) {
+    if (pos) { $('#pcg').scrollTop = pos[0]; $('#pcg').scrollLeft = pos[1]; }
+    const edit = async (i, code, date) => { if (await editShift(d, mem, i, code, date)) { S.dirty = true; drawMake(); } };
+    $$('[data-ed]').forEach(b => b.onclick = () => edit(+b.dataset.ed));
+    $$('[data-new]').forEach(b => b.onclick = () => { const [c, dt] = b.dataset.new.split('|'); edit(null, c, dt); });
+    $$('.pcg td.c').forEach(td => td.onclick = (e) => { if (e.target === td) { const b = $('.add', td); if (b) b.click(); } });
+  }
   $('#fillall').onclick = () => { let n = 0; d.wishes.forEach(w => { if (!S.draft.some(s => s.code === w.code && s.date === w.date)) { add(w.code, w.date, w.start, w.end); n++; } }); toast(n + '件を入れました（保存してください）'); drawMake(); };
   $('#dlsave').onclick = async () => { try { S.boardData = await call('setWishDeadline', { month: d.month, board: d.board, deadline: $('#dl').value }); toast('締切を変更しました'); drawMake(); } catch (e) { fail(e); } };
   const save = async () => {
