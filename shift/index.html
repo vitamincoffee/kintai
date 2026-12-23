@@ -270,6 +270,8 @@ const wd = (d) => new Date(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10)).
 const dlabel = (d) => (+d.slice(5, 7)) + '/' + (+d.slice(8, 10)) + '（' + WD[wd(d)] + '）';
 const mlabel = (m) => m.slice(0, 4) + '年' + (+m.slice(5, 7)) + '月';
 const first = (n) => String(n || '').split(/\s+/)[0];
+/** 名字だけの表示名を返す関数を作る。同じ名字の人が一覧に2人以上いるときはフルネームにする */
+function shortNames(list) { const by = {}; list.forEach(x => { const f = first(x.name); (by[f] = by[f] || new Set()).add(x.name); }); return n => { const s = by[first(n)]; return s && s.size > 1 ? String(n) : first(n); }; }
 function toMin(t) { const p = String(t).split(':'); return +p[0] * 60 + +p[1]; }
 function spanMin(s, e) { let a = toMin(s), b = toMin(e); if (b <= a) b += 1440; return b - a; }
 function defBreak(s, e) { const m = spanMin(s, e); return m > 480 ? 60 : m > 360 ? 45 : 0; }
@@ -387,11 +389,12 @@ async function tabView() {
   const pub = d.state.status === '公開済';
   const mine = d.shifts.filter(s => s.code === H.me.code);
   const cols = []; d.shifts.forEach(s => { if (!cols.some(c => c.code === s.code)) cols.push({ code: s.code, name: s.name }); });
+  const sn = shortNames(cols);
   $('#main').innerHTML = `<h2>シフト</h2>${pickers(boards)}
     ${!pub ? `<div class="card muted">${mlabel(d.month)}のシフトはまだ公開されていません。${H.editBoards.some(b => b.board === d.board) ? '（作成中の内容を表示しています）' : ''}</div>` :
       `<div class="card"><div class="muted">公開 ${h(d.state.publishedAt)}（第${d.state.version}版）</div>
       <h3>あなたのシフト（${mine.length}日）</h3>${mine.length ? `<ul class="tl">${mine.map(s => `<li><span>${dlabel(s.date)}</span><b>${h(s.start)}〜${h(s.end)}</b></li>`).join('')}</ul>` : '<p class="muted">この月のシフトはありません</p>'}</div>`}
-    ${d.shifts.length ? `<div class="card"><h3 style="margin-top:0">全体</h3><div class="grid"><table><tr><th>日付</th>${cols.map(c => `<th>${h(first(c.name))}</th>`).join('')}</tr>
+    ${d.shifts.length ? `<div class="card"><h3 style="margin-top:0">全体</h3><div class="grid"><table><tr><th>日付</th>${cols.map(c => `<th>${h(sn(c.name))}</th>`).join('')}</tr>
       ${d.days.map(day => `<tr><td class="d">${dlabel(day)}</td>${cols.map(c => { const x = d.shifts.filter(s => s.date === day && s.code === c.code); return `<td class="${c.code === H.me.code && x.length ? 'me' : ''}">${x.map(s => h(s.start + '-' + s.end)).join('<br>')}</td>`; }).join('')}</tr>`).join('')}
     </table></div></div>` : ''}`;
   bindPickers(tabView);
@@ -598,6 +601,7 @@ function drawMake() {
   const pc = pcQuery.matches, old = $('#pcg'), pos = old ? [old.scrollTop, old.scrollLeft] : null;
   $('#main').classList.toggle('pcw', pc);
   const d = S.boardData, H = S.home;
+  const sn = shortNames(d.members.concat(d.wishes, S.draft));
   const mem = {}; d.members.forEach(m => mem[m.code] = m);
   const sub = d.members.filter(m => m.submittedAt).length;
   const hours = {}; S.draft.forEach(s => { hours[s.code] = (hours[s.code] || 0) + spanMin(s.start, s.end) - (+s.breakMin || 0); });
@@ -605,14 +609,14 @@ function drawMake() {
     <div class="card"><div class="row"><div class="grow">状態：<b>${d.state.status === '公開済' ? `公開済み（第${d.state.version}版・${h(d.state.publishedAt)}）` : d.state.open ? '希望受付中' : '希望締切済み・作成中'}</b></div></div>
       <label class="f">希望の締切日</label><div class="row"><input type="date" id="dl" value="${h(d.state.deadline)}" style="width:auto"><button class="btn ghost sm" id="dlsave">締切を変更</button></div>
       <h3>希望の提出状況（${sub}/${d.members.length}人）</h3>
-      <div class="chips">${d.members.map(m => `<span class="badge ${m.submittedAt ? 'b-承認済' : ''}">${h(first(m.name))} ${m.submittedAt ? '提出済' : '未提出'}${hours[m.code] ? '・' + hm(hours[m.code]) : ''}</span>`).join('')}</div></div>
+      <div class="chips">${d.members.map(m => `<span class="badge ${m.submittedAt ? 'b-承認済' : ''}">${h(sn(m.name))} ${m.submittedAt ? '提出済' : '未提出'}${hours[m.code] ? '・' + hm(hours[m.code]) : ''}</span>`).join('')}</div></div>
     <div class="card"><h3 style="margin-top:0">${mlabel(d.month)}の人件費</h3>${moneyCard(d)}</div>
     <div class="card"><div class="row"><button class="btn ghost sm" id="fillall">希望どおりに入れる（まだ入っていない人・日だけ）</button></div>
     ${d.days.map(day => {
       const ws = d.wishes.filter(w => w.date === day), ss = S.draft.map((s, i) => Object.assign({ i }, s)).filter(s => s.date === day);
       return `<div class="day ${dayCls(d, day)}"><div class="dh"><b>${dayLab(d, day)}</b><small>${ss.length}人</small><span class="dmn muted" data-dm="${day}"></span></div>
-        ${ws.length ? `<div class="wchips">${ws.map(w => { const used = ss.some(s => s.code === w.code); return `<button class="wchip ${used ? 'used' : ''}" data-w="${h(w.code)}|${day}|${h(w.start)}|${h(w.end)}" ${used ? 'disabled' : ''}>希望 ${h(first(w.name))} ${h(w.start)}-${h(w.end)}${w.note ? '・' + h(w.note) : ''}</button>`; }).join('')}</div>` : ''}
-        ${ss.map(s => { const m = mem[s.code] || { depts: [] }; return `<div class="srow" data-i="${s.i}"><span class="nm">${h(first(s.name))}</span>
+        ${ws.length ? `<div class="wchips">${ws.map(w => { const used = ss.some(s => s.code === w.code); return `<button class="wchip ${used ? 'used' : ''}" data-w="${h(w.code)}|${day}|${h(w.start)}|${h(w.end)}" ${used ? 'disabled' : ''}>希望 ${h(sn(w.name))} ${h(w.start)}-${h(w.end)}${w.note ? '・' + h(w.note) : ''}</button>`; }).join('')}</div>` : ''}
+        ${ss.map(s => { const m = mem[s.code] || { depts: [] }; return `<div class="srow" data-i="${s.i}"><span class="nm">${h(sn(s.name))}</span>
           <input type="time" data-f="start" value="${h(s.start)}"><input type="time" data-f="end" value="${h(s.end)}">
           <select data-f="breakMin">${[0, 30, 45, 60, 90].map(v => `<option value="${v}" ${+s.breakMin === v ? 'selected' : ''}>休${v}</option>`).join('')}</select><button class="x" data-del>×</button>
           ${m.depts && m.depts.length > 1 ? `<span></span><select data-f="acct" class="acct">${m.depts.map(x => `<option value="${h(x)}" ${x === s.acct ? 'selected' : ''}>計上：${h(x)}</option>`).join('')}</select>` : ''}</div>`; }).join('')}
@@ -667,13 +671,14 @@ async function tabCost() {
   const v = await call('shiftVariance', { month: S.st.month, board: S.st.board });
   const allSum = S.st.costAll ? await call('deptSummaryAll', { month: S.st.month }) : null;
   const flagged = v.rows.filter(r => r.flags.length);
+  const sn = shortNames(v.rows);
   $('#main').innerHTML = `<h2>予算・実績</h2>${pickers(boards)}
     ${all ? `<label class="check" style="margin:-4px 0 10px"><input type="checkbox" id="ca" ${S.st.costAll ? 'checked' : ''}> 全事業所の予算と実績を表示</label>` : ''}
     <div class="card"><h3 style="margin-top:0">人件費（${mlabel(v.month)}）</h3>${summaryTable(allSum || v.summary)}</div>
     <div class="card"><h3 style="margin-top:0">シフトと打刻のズレ（${flagged.length}件）</h3>
       <div class="chips" style="margin-bottom:8px"><button class="chip ${S.st.onlyFlag !== false ? 'on' : ''}" id="of">ズレのみ</button><button class="chip ${S.st.onlyFlag === false ? 'on' : ''}" id="oa">すべて</button></div>
       ${v.rows.length ? `<div class="grid"><table><tr><th>日付</th><th>名前</th><th>シフト</th><th>打刻</th><th>差</th><th>内容</th></tr>
-      ${(S.st.onlyFlag === false ? v.rows : flagged).map(r => `<tr><td class="d">${dlabel(r.date)}</td><td>${h(first(r.name))}</td><td>${h(r.plan) || '—'}</td><td>${h(r.actual) || '—'}</td>
+      ${(S.st.onlyFlag === false ? v.rows : flagged).map(r => `<tr><td class="d">${dlabel(r.date)}</td><td>${h(sn(r.name))}</td><td>${h(r.plan) || '—'}</td><td>${h(r.actual) || '—'}</td>
         <td class="num ${r.diffMin > 0 ? 'over' : r.diffMin < 0 ? 'under' : ''}">${r.diffMin > 0 ? '+' : ''}${r.diffMin}分</td><td style="text-align:left">${r.flags.map(f => `<span class="flag">${h(f)}</span>`).join('') || '<span class="flag n">OK</span>'}</td></tr>`).join('')}
       </table></div>` : '<p class="muted">まだデータがありません</p>'}</div>`;
   bindPickers(tabCost);
