@@ -408,8 +408,9 @@ async function tabWish() {
   const open = d.state.open;
   $('#main').innerHTML = `<h2>シフト希望の提出</h2>${pickers(H.myBoards, { months: [H.thisMonth, H.nextMonth, addM(H.nextMonth, 1)] })}
     <div class="card"><div class="row"><div class="grow">締切：<b>${h(d.state.deadline)}</b>　${open ? '<span class="badge b-承認済">受付中</span>' : `<span class="badge">${d.state.status === '公開済' ? '公開済み' : '締切済み'}</span>`}</div></div>
-      <p class="muted" style="margin:6px 0 0">入れる日をすべて選び、入れる時間（最大の範囲）を入れてください。${d.submittedAt ? '<br>提出済み：' + h(d.submittedAt) + '（締切までは出し直せます）' : ''}</p>
+      <p class="muted" style="margin:6px 0 0">入れる日を選び、入れる時間（最大の範囲）を入れてください。ほとんどの日に入れる人は、時間を決めて「すべての日を選ぶ」を押し、休みたい日だけタップして外すと早くできます。${d.submittedAt ? '<br>提出済み：' + h(d.submittedAt) + '（締切までは出し直せます）' : ''}</p>
       ${open ? `<div class="tline"><input type="time" id="ds" value="${defS}"><input type="time" id="de" value="${defE}"></div>
+      <button class="btn green block" id="all" style="margin-top:8px">すべての日を選ぶ</button>
       <div class="row" style="margin-top:8px"><button class="btn ghost sm" id="fillsel">選んだ日をこの時間にする</button><button class="btn ghost sm" id="clear">すべて外す</button></div>` : ''}</div>
     <div class="card" id="days">${d.days.map(day => { const w = W[day]; const c = wd(day); return `<div class="day ${c === 6 ? 'sat' : c === 0 ? 'sun' : ''}" data-d="${day}">
       <div class="dh"><button class="chip ${w ? 'on' : ''}" data-tg ${open ? '' : 'disabled'}><b>${dlabel(day)}</b></button><small>${w ? '入れる' : ''}</small></div>
@@ -426,12 +427,22 @@ async function tabWish() {
     store.setItem('wish_s', $('#ds').value); store.setItem('wish_e', $('#de').value);
     $$('.day').forEach(r => { if (r.querySelector('[data-tg]').classList.contains('on')) { r.querySelector('[data-s]').value = $('#ds').value; r.querySelector('[data-e]').value = $('#de').value; } });
   };
+  /* まだ選んでいない日だけを選ぶ（選択済みの日の時間とメモは変えない） */
+  $('#all').onclick = () => {
+    const s = $('#ds').value, e = $('#de').value;
+    if (!s || !e) { toast('先に時間を入れてください', true); return; }
+    store.setItem('wish_s', s); store.setItem('wish_e', e);
+    $$('.day').forEach(r => { const b = r.querySelector('[data-tg]'); if (b.classList.contains('on')) return; r.querySelector('[data-s]').value = s; r.querySelector('[data-e]').value = e; b.click(); });
+    toast('すべての日を選びました。休みたい日をタップして外してください');
+  };
   $('#clear').onclick = () => $$('[data-tg].on').forEach(b => b.click());
   $('#send').onclick = async () => {
     const wishes = $$('.day').filter(r => r.querySelector('[data-tg]').classList.contains('on')).map(r => ({
       date: r.dataset.d, start: r.querySelector('[data-s]').value, end: r.querySelector('[data-e]').value, note: r.querySelector('[data-n]').value }));
     if (wishes.some(w => !w.start || !w.end)) { toast('時間が空欄の日があります', true); return; }
-    if (!await ask(wishes.length ? `${wishes.length}日分の希望を提出します。` : '入れる日なしとして提出します。', { ok: '提出する' })) return;
+    const off = d.days.filter(x => !wishes.some(w => w.date === x));
+    const offText = !off.length ? '入れない日はありません。' : off.length <= 10 ? `入れない日：${off.map(dlabel).join('、')}` : '';
+    if (!await ask(wishes.length ? `${wishes.length}日分の希望を提出します。${offText}` : '入れる日なしとして提出します。', { ok: '提出する' })) return;
     try { await call('submitWishes', { month: S.st.month, board: S.st.board, wishes }); toast('提出しました'); tabWish(); } catch (e) { fail(e); }
   };
 }
