@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>シフトアプリ</title>
+<title>VITAMIN シフトアプリ</title>
 <style>
 
   :root {
@@ -111,6 +111,7 @@
   .logo b::after { content: ''; display: block; width: 36px; height: 4px; border-radius: 2px; background: var(--accent); margin: 8px auto 6px; }
   details.sec { background: #fff; border-radius: var(--radius); box-shadow: var(--shadow); margin-bottom: 12px; }
   details.sec > summary { padding: 14px 16px; cursor: pointer; font-weight: 700; list-style: none; display: flex; justify-content: space-between; }
+  details.sec > summary::-webkit-details-marker { display: none; }
   details.sec > summary::after { content: '▾'; color: var(--muted); }
   details.sec[open] > summary::after { content: '▴'; }
   details.sec > .body { padding: 0 16px 16px; }
@@ -119,6 +120,12 @@
   pre.prev { white-space: pre-wrap; background: #f7f7f7; border: 1px solid var(--line); border-radius: 10px; padding: 12px; font-size: 12px; max-height: 360px; overflow: auto; }
   .ok { color: var(--accent-dark); }
   .check { display: flex; align-items: center; gap: 8px; margin-top: 12px; font-size: 14px; }
+  /* iPhone・iPad：入力欄を押したときの自動拡大と、日付欄のはみ出しを防ぐ */
+  @supports (-webkit-touch-callout: none) {
+    input, select, textarea { font-size: 16px; }
+    input[type=date], input[type=time], input[type=month] { -webkit-appearance: none; appearance: none; min-width: 0; min-height: 46px; }
+    input::-webkit-date-and-time-value { text-align: left; }
+  }
 
   .wrap.wide { max-width: 760px; }
   header.top .in.wide, nav.tabs .in.wide { max-width: 760px; }
@@ -130,7 +137,7 @@
   .tline { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
   .tline input { padding: 8px 10px; }
   .srow { display: grid; grid-template-columns: 74px 1fr 1fr 64px 30px; gap: 6px; align-items: center; margin-top: 6px; font-size: 13px; }
-  .srow input, .srow select { padding: 7px 6px; font-size: 13px; }
+  .srow input, .srow select { padding: 7px 6px; font-size: 13px; min-height: 0; }
   .srow .x { border: 0; background: #eee; border-radius: 8px; height: 32px; cursor: pointer; }
   .srow .nm { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .acct { grid-column: 2 / span 3; }
@@ -152,7 +159,11 @@
   textarea.code { font-family: ui-monospace, Consolas, monospace; font-size: 12px; min-height: 120px; }
 </style>
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="シフト">
+<meta name="apple-mobile-web-app-title" content="VITAMIN シフトアプリ">
+<meta name="application-name" content="VITAMIN シフトアプリ">
+<link rel="apple-touch-icon" sizes="180x180" href="icon-180.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#f4f4f4">
 <script>window.KINTAI_API_URL = 'https://script.google.com/macros/s/AKfycbwe4DgTglouHBQ9JnrzbWL_gcLfmpZs_r4z8jNoKexuVFiZGjSN6RXYXbbEsdtynSo/exec';</script>
@@ -161,8 +172,38 @@
 <div id="root"></div>
 <div id="toast" class="toast"></div>
 <div id="loading" class="loading"><div class="spin"></div></div>
+<noscript>このアプリを使うには、ブラウザのJavaScriptをオンにしてください。</noscript>
 <script>
-const S = { token: localStorage.getItem('kt_token') || '', home: null, tab: 'view', st: {} };
+window.addEventListener('error', function (e) {
+  var r = document.getElementById('root');
+  if (r && !r.innerHTML) r.innerHTML = '<div class="wrap"><div class="card"><b>画面を表示できませんでした</b><p class="muted">この画面のスクリーンショットを管理者に送ってください。</p><p class="muted" id="errm"></p></div></div>';
+  var m = document.getElementById('errm'); if (m) m.textContent = (e.message || '不明なエラー') + '｜' + navigator.userAgent;
+});
+</script>
+<script>
+// Safari の設定（すべてのCookieをブロック など）で保存領域が使えないと例外になるため、その場合は画面を開いている間だけ覚えておく
+const store = (() => {
+  const mem = {}; let ls = null;
+  try { ls = window.localStorage; ls.setItem('kt_test', '1'); ls.removeItem('kt_test'); } catch (e) { ls = null; }
+  return {
+    blocked: !ls,
+    getItem: (k) => { try { if (ls) return ls.getItem(k); } catch (e) { /* noop */ } return k in mem ? mem[k] : null; },
+    setItem: (k, v) => { mem[k] = String(v); try { if (ls) ls.setItem(k, v); } catch (e) { /* noop */ } },
+    removeItem: (k) => { delete mem[k]; try { if (ls) ls.removeItem(k); } catch (e) { /* noop */ } },
+  };
+})();
+const STORE_NOTE = store.blocked ? '<p class="warn" style="font-size:13px;text-align:center">この端末の設定ではログイン情報を保存できないため、開くたびにログインが必要です。iPhoneの「設定」→「アプリ」→「Safari」→「詳細」で「すべてのCookieをブロック」をオフにすると保存されます</p>' : '';
+// 読み取りだけの処理は、通信が一瞬切れても1回だけやり直す（打刻や申請は二重になるのでやり直さない）
+const RETRY = ['boot', 'me', 'shiftHome'];
+async function sendCall(fn, args) {
+  try { return await rawCall(fn, args); } catch (e) {
+    if (RETRY.indexOf(fn) < 0) throw e;
+    await new Promise(r => setTimeout(r, 900));
+    return rawCall(fn, args);
+  }
+}
+const half = (v) => String(v || '').normalize('NFKC').trim(); // 全角で入力されたコードを半角にそろえる
+const S = { token: store.getItem('kt_token') || '', home: null, tab: 'view', st: {} };
 const $ = (s, el) => (el || document).querySelector(s);
 const $$ = (s, el) => [...(el || document).querySelectorAll(s)];
 const h = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -189,11 +230,11 @@ let loadingN = 0;
 async function call(fn, args, quiet) {
   if (!quiet) { loadingN++; $('#loading').classList.add('show'); }
   let r;
-  try { r = await rawCall(fn, args); }
-  catch (e) { throw new Error(e && e.message && e.message !== 'Failed to fetch' ? e.message : '通信できませんでした。電波の良い場所でもう一度お試しください'); }
+  try { r = await sendCall(fn, args); }
+  catch (e) { throw new Error(e && /^通信エラー/.test(e.message) ? e.message : '通信できませんでした。電波の良い場所でもう一度お試しください'); }
   finally { if (!quiet && --loadingN <= 0) { loadingN = 0; $('#loading').classList.remove('show'); } }
   if (r && r.ok) return r.data;
-  if (r && r.error === 'AUTH') { S.token = ''; localStorage.removeItem('kt_token'); renderLogin(); throw new Error('もう一度ログインしてください'); }
+  if (r && r.error === 'AUTH') { S.token = ''; store.removeItem('kt_token'); renderLogin(); throw new Error('もう一度ログインしてください'); }
   throw new Error(r ? r.error : '通信エラー');
 }
 let toastTimer;
@@ -221,12 +262,12 @@ function renderLogin() {
     <div class="card"><label class="f">従業員コード</label><input id="lc" type="text" autocapitalize="off" autocomplete="username">
     <label class="f">PIN</label><input id="lp" type="password" inputmode="numeric" autocomplete="current-password">
     <div style="margin-top:16px"><button class="btn block" id="lb">ログイン</button></div></div>
-    <p class="muted" style="text-align:center">PINをまだ決めていない人は、先に<a href="../">勤怠アプリ</a>でPINを設定してください</p></div></div>`;
+    <p class="muted" style="text-align:center">PINをまだ決めていない人は、先に<a href="../">勤怠アプリ</a>でPINを設定してください</p>${STORE_NOTE}</div></div>`;
   $('#lb').onclick = async () => {
     try {
-      const r = await call('login', { code: $('#lc').value.trim(), pin: $('#lp').value.trim() });
+      const r = await call('login', { code: half($('#lc').value), pin: half($('#lp').value) });
       if (r.needsPin) { toast('先に勤怠アプリでPINを設定してください', true); return; }
-      S.token = r.token; localStorage.setItem('kt_token', r.token); boot();
+      S.token = r.token; store.setItem('kt_token', r.token); boot();
     } catch (e) { fail(e); }
   };
 }
@@ -246,7 +287,7 @@ function tabs() {
   return t;
 }
 function unseen() {
-  return (S.home.published || []).some(p => +(localStorage.getItem('shiftseen_' + p.month + '_' + p.board) || 0) < p.version);
+  return (S.home.published || []).some(p => +(store.getItem('shiftseen_' + p.month + '_' + p.board) || 0) < p.version);
 }
 function render() {
   const H = S.home;
@@ -256,7 +297,7 @@ function render() {
   <div class="wrap wide" id="main"></div>
   <nav class="tabs"><div class="in wide">${tabs().map(([k, n]) => `<button data-t="${k}" class="${S.tab === k ? 'on' : ''}">${n}${k === 'view' && unseen() ? '<span class="dot">新</span>' : ''}</button>`).join('')}</div></nav>`;
   $$('nav.tabs button').forEach(b => b.onclick = () => { S.tab = b.dataset.t; render(); });
-  $('#lo').onclick = async () => { try { await call('logout', {}, true); } catch (e) { /* noop */ } S.token = ''; localStorage.removeItem('kt_token'); renderLogin(); };
+  $('#lo').onclick = async () => { try { await call('logout', {}, true); } catch (e) { /* noop */ } S.token = ''; store.removeItem('kt_token'); renderLogin(); };
   ({ view: tabView, wish: tabWish, make: tabMake, cost: tabCost, admin: tabAdmin })[S.tab]().catch(fail);
 }
 function monthOpts(sel, list) { return list.map(m => `<option value="${m}" ${m === sel ? 'selected' : ''}>${mlabel(m)}</option>`).join(''); }
@@ -281,7 +322,7 @@ async function tabView() {
   if (boards.indexOf(S.st.board) < 0) S.st.board = boards[0];
   const d = await call('viewShift', { month: S.st.month, board: S.st.board });
   if (d.state.status === '公開済') {
-    localStorage.setItem('shiftseen_' + d.month + '_' + d.board, d.state.version);
+    store.setItem('shiftseen_' + d.month + '_' + d.board, d.state.version);
     if (!unseen()) $$('nav.tabs .dot').forEach(x => x.remove());
   }
   const pub = d.state.status === '公開済';
@@ -304,7 +345,7 @@ async function tabWish() {
   if (H.myBoards.indexOf(S.st.board) < 0) S.st.board = H.myBoards[0];
   const d = await call('myWishes', { month: S.st.month, board: S.st.board });
   const W = {}; d.wishes.forEach(w => { if (w.date) W[w.date] = w; });
-  const defS = localStorage.getItem('wish_s') || '10:00', defE = localStorage.getItem('wish_e') || '18:00';
+  const defS = store.getItem('wish_s') || '10:00', defE = store.getItem('wish_e') || '18:00';
   const open = d.state.open;
   $('#main').innerHTML = `<h2>シフト希望の提出</h2>${pickers(H.myBoards, { months: [H.thisMonth, H.nextMonth, addM(H.nextMonth, 1)] })}
     <div class="card"><div class="row"><div class="grow">締切：<b>${h(d.state.deadline)}</b>　${open ? '<span class="badge b-承認済">受付中</span>' : `<span class="badge">${d.state.status === '公開済' ? '公開済み' : '締切済み'}</span>`}</div></div>
@@ -323,7 +364,7 @@ async function tabWish() {
   });
   if (!open) return;
   $('#fillsel').onclick = () => {
-    localStorage.setItem('wish_s', $('#ds').value); localStorage.setItem('wish_e', $('#de').value);
+    store.setItem('wish_s', $('#ds').value); store.setItem('wish_e', $('#de').value);
     $$('.day').forEach(r => { if (r.querySelector('[data-tg]').classList.contains('on')) { r.querySelector('[data-s]').value = $('#ds').value; r.querySelector('[data-e]').value = $('#de').value; } });
   };
   $('#clear').onclick = () => $$('[data-tg].on').forEach(b => b.click());
