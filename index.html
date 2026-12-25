@@ -84,6 +84,9 @@
   table.t { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
   table.t th, table.t td { padding: 7px 4px; border-bottom: 1px solid var(--line); text-align: left; }
   table.t th { color: var(--sub); font-weight: 500; font-size: 12px; }
+  table.team { table-layout: fixed; margin-top: 4px; }
+  table.team th:nth-child(1) { width: 32%; } table.team th:nth-child(3) { width: 15%; } table.team th:nth-child(4) { width: 14%; }
+  table.team td { vertical-align: top; overflow-wrap: anywhere; } table.team small { display: block; color: var(--sub); font-size: 11px; }
   .warn { color: var(--danger); }
   .opt { display: flex; gap: 10px; align-items: center; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; margin-bottom: 8px; cursor: pointer; background: #fff; }
   .opt.on { border-color: var(--brand); background: var(--accent-soft); }
@@ -556,12 +559,73 @@ async function tabFix() {
 }
 
 /* ---------- 履歴 ---------- */
-async function tabHist() {
+const histSwitch = () => S.me.isApprover ? `<div class="chips" style="margin-bottom:12px"><button class="chip ${S.sel.team ? '' : 'on'}" data-hs="">自分</button><button class="chip ${S.sel.team ? 'on' : ''}" data-hs="1">${S.me.role === '店長' ? '担当店の全員' : '全員'}</button></div>` : '';
+function bindHistSwitch() { document.querySelectorAll('[data-hs]').forEach(b => b.onclick = () => { S.sel.team = !!b.dataset.hs; tabHist(); }); }
+const hm = (m) => Math.floor(m / 60) + ':' + pad(m % 60);
+
+/** 全員の打刻（店長は担当店、バックオフィス・管理者は全店） */
+async function tabTeam() {
   const month = S.sel.month || monthStr();
-  $('#main').innerHTML = `<h2>勤怠履歴</h2>
+  $('#main').innerHTML = `<h2>勤怠履歴</h2>${histSwitch()}
     <div class="card"><input type="month" id="hm" value="${h(month)}"></div><div id="hb"><div class="muted">読み込み中…</div></div>`;
+  bindHistSwitch();
+  $('#hm').onchange = () => { S.sel.month = $('#hm').value || monthStr(); tabHist(); };
+  let d; try { d = await call('teamHistory', { month }, true); } catch (e) { return fail(e); }
+  if (S.tab !== 'hist' || !S.sel.team || !$('#hb') || (S.sel.month || monthStr()) !== month) return;
+  drawTeam(d);
+}
+function drawTeam(d) {
+  const F = S.sel;
+  if (F.dept && d.depts.indexOf(F.dept) < 0) F.dept = '';
+  const inDept = d.rows.filter(r => !F.dept || r.dept === F.dept);
+  const ppl = []; inDept.forEach(r => { if (!ppl.some(p => p.code === r.code)) ppl.push({ code: r.code, name: r.name }); });
+  ppl.sort((a, b) => a.code < b.code ? -1 : 1);
+  if (F.who && !ppl.some(p => p.code === F.who)) F.who = '';
+  const rows = inDept.filter(r => !F.who || r.code === F.who);
+  const miss = (r) => !r.leave && !r.complete && !r.open;
+  const at = (t) => { const p = String(t || '99:99').split(':'); return +p[0] * 60 + +p[1]; };
+  const sum = (list) => {
+    const w = list.filter(r => !r.leave);
+    return { days: new Set(w.map(r => r.date)).size, work: w.reduce((s, r) => s + r.workMin, 0), leave: list.reduce((s, r) => s + (r.leaveDays || 0), 0), miss: w.filter(miss).length };
+  };
+  let body;
+  if (!rows.length) body = '<div class="card muted">この月の勤怠はありません</div>';
+  else if (F.by === 'who') {
+    body = `<div class="card"><table class="t"><tr><th>名前</th><th>出勤</th><th>実働</th><th>有給</th><th>打刻漏れ</th></tr>
+      ${ppl.filter(p => !F.who || p.code === F.who).map(p => { const s = sum(rows.filter(r => r.code === p.code)); return `<tr><td><button class="link" style="padding:4px 0;text-align:left" data-pw="${h(p.code)}">${h(p.name)}</button></td><td>${s.days}日</td><td><b>${hm(s.work)}</b></td><td>${s.leave}日</td><td>${s.miss ? `<span class="warn">${s.miss}件</span>` : '—'}</td></tr>`; }).join('')}
+    </table><div class="muted" style="margin-top:8px">名前を押すと、その人の日ごとの打刻を表示します</div></div>`;
+  } else {
+    const line = (r) => r.leave
+      ? `<td colspan="3"><span class="badge b-承認済">有給</span> ${h(r.leave)}</td>`
+      : `<td>${h(r.in) || '<span class="warn">未打刻</span>'} – ${r.out && !r.open && r.complete ? h(r.out) : r.open ? '<span class="badge">勤務中</span>' : `<span class="warn">${r.out ? h(r.out) + '（漏れあり）' : '未打刻'}</span>`}<small>${h(r.commute)}${r.notes ? '｜' + h([...new Set(r.notes.replace(/修正依頼\w+で/g, '修正依頼で').split(' / '))].join(' / ')) : ''}</small></td><td>${r.breakMin}分</td><td><b>${r.complete ? hm(r.workMin) : '—'}</b></td>`;
+    body = [...new Set(rows.map(r => r.date))].sort().reverse().map(dt => `<div class="card" style="padding:12px 16px"><b>${dateLabel(dt)}</b><table class="t team"><tr><th>名前</th><th>出勤・退勤</th><th>休憩</th><th>実働</th></tr>
+      ${rows.filter(r => r.date === dt).sort((a, b) => (a.leave ? 1 : 0) - (b.leave ? 1 : 0) || at(a.in) - at(b.in) || (a.code < b.code ? -1 : 1)).map(r => `<tr><td>${h(r.name)}<small>${h(r.dept)}</small></td>${line(r)}</tr>`).join('')}
+    </table></div>`).join('');
+  }
+  const t = sum(rows);
+  $('#hb').innerHTML = `
+    <div class="card">
+      ${d.depts.length > 1 ? `<div class="chips" style="margin-bottom:10px">${[''].concat(d.depts).map(x => `<button class="chip ${(F.dept || '') === x ? 'on' : ''}" data-fd="${h(x)}">${h(x) || 'すべての店'}</button>`).join('')}</div>` : ''}
+      <select id="fw"><option value="">全員（${ppl.length}名）</option>${ppl.map(p => `<option value="${h(p.code)}" ${F.who === p.code ? 'selected' : ''}>${h(p.name)}</option>`).join('')}</select>
+      <div class="chips" style="margin-top:10px"><button class="chip ${F.by === 'who' ? '' : 'on'}" data-by="">日ごと</button><button class="chip ${F.by === 'who' ? 'on' : ''}" data-by="who">人ごとの合計</button></div>
+      ${F.who ? `<div class="stats" style="margin-top:14px"><div><small>出勤日数</small><b>${t.days}</b><small>日</small></div><div><small>実働合計</small><b>${hm(t.work)}</b><small>時間</small></div><div><small>有給取得</small><b>${t.leave}</b><small>日</small></div></div>` : ''}
+      ${t.miss ? `<div class="warn" style="margin-top:10px;font-size:13px">打刻漏れが${t.miss}件あります</div>` : ''}
+    </div>${body}`;
+  document.querySelectorAll('[data-fd]').forEach(b => b.onclick = () => { F.dept = b.dataset.fd; drawTeam(d); });
+  document.querySelectorAll('[data-by]').forEach(b => b.onclick = () => { F.by = b.dataset.by; drawTeam(d); });
+  document.querySelectorAll('[data-pw]').forEach(b => b.onclick = () => { F.who = b.dataset.pw; F.by = ''; drawTeam(d); window.scrollTo(0, 0); });
+  $('#fw').onchange = () => { F.who = $('#fw').value; drawTeam(d); };
+}
+
+async function tabHist() {
+  if (S.sel.team && S.me.isApprover) return tabTeam();
+  const month = S.sel.month || monthStr();
+  $('#main').innerHTML = `<h2>勤怠履歴</h2>${histSwitch()}
+    <div class="card"><input type="month" id="hm" value="${h(month)}"></div><div id="hb"><div class="muted">読み込み中…</div></div>`;
+  bindHistSwitch();
   $('#hm').onchange = () => { S.sel.month = $('#hm').value; tabHist(); };
   let d; try { d = await call('history', { month }, true); } catch (e) { return fail(e); }
+  if (S.tab !== 'hist' || S.sel.team || !$('#hb')) return;
   const multi = new Set(d.days.map(x => x.dept)).size > 1;
   $('#hb').innerHTML = `
     <div class="card"><div class="stats">
