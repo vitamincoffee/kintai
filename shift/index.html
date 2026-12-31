@@ -85,6 +85,9 @@
   table.t { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
   table.t th, table.t td { padding: 7px 4px; border-bottom: 1px solid var(--line); text-align: left; }
   table.t th { color: var(--sub); font-weight: 500; font-size: 12px; }
+  table.team { table-layout: fixed; margin-top: 4px; }
+  table.team th:nth-child(1) { width: 32%; } table.team th:nth-child(3) { width: 15%; } table.team th:nth-child(4) { width: 14%; }
+  table.team td { vertical-align: top; overflow-wrap: anywhere; } table.team small { display: block; color: var(--sub); font-size: 11px; }
   .warn { color: var(--danger); }
   .opt { display: flex; gap: 10px; align-items: center; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; margin-bottom: 8px; cursor: pointer; background: #fff; }
   .opt.on { border-color: var(--brand); background: var(--accent-soft); }
@@ -212,6 +215,30 @@
   .stick { flex-wrap: wrap; } .stick .lvs { width: 100%; font-size: 13px; text-align: center; font-variant-numeric: tabular-nums; }
   .lg { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--on-bg); margin: 0 0 8px; }
   @media (min-width: 1000px) { body:has(.pcw) header.top .in, body:has(.pcw) nav.tabs .in { max-width: 1560px; } .modal.ed { align-items: center; } .modal.ed .sheet { max-width: 420px; border-radius: 18px; } }
+  /* プレビュー・日ごとの表示 */
+  .modal.pv .sheet { max-width: 1200px; height: 94vh; max-height: 94vh; }
+  .pvh { position: sticky; top: -18px; margin: -18px -16px 12px; padding: 12px 16px; background: #fff; border-bottom: 1px solid var(--line); z-index: 4; display: flex; align-items: center; gap: 10px; }
+  .vsw { display: flex; gap: 8px; margin-bottom: 12px; align-items: center; flex-wrap: wrap; }
+  .vsw .nav { display: flex; gap: 6px; align-items: center; } .vsw .nav select { width: auto; padding: 7px 8px; }
+  .vsw .nav button { border: 1px solid var(--line); background: #fff; border-radius: 9px; width: 40px; height: 40px; cursor: pointer; font-size: 18px; }
+  .vsw .nav button:disabled { opacity: .35; cursor: default; }
+  .grid td.d button { border: 0; background: none; padding: 2px 0; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+  .grid tr.sat td.d { color: var(--accent); background: var(--accent-soft); } .grid tr.sun td.d { color: var(--danger); background: var(--danger-soft); }
+  .hp { display: inline-block; font-size: 10px; font-weight: 600; border: 1px solid currentColor; border-radius: 4px; padding: 0 4px; line-height: 1.5; }
+  .gt { display: grid; grid-template-columns: minmax(108px, 170px) 1fr; font-size: 13px; font-variant-numeric: tabular-nums; }
+  .gt > * { border-bottom: 1px solid var(--line); min-width: 0; }
+  .gt .gn { padding: 7px 8px 7px 0; line-height: 1.4; } .gt .gn b { display: block; overflow-wrap: anywhere; } .gt .gn small { display: block; color: var(--sub); }
+  .gt .gn.me b { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; }
+  .gt .gb { position: relative; background-image: linear-gradient(to right, var(--line) 1px, transparent 1px); }
+  .gt .gb i { position: absolute; top: 25%; height: 50%; border-radius: 5px; background: var(--accent); }
+  .gt .gb i.h { background: repeating-linear-gradient(45deg, #6f7f9f 0 5px, #8f9cb7 5px 10px); }
+  .gt .gx { display: flex; font-size: 11px; color: var(--sub); } .gt .gx span { flex: 1 1 0; min-width: 0; white-space: nowrap; overflow: visible; }
+  .gt .gx.c { color: #111; font-weight: 700; font-size: 12px; align-items: center; } .gt .gx.c span { text-align: center; } .gt .gx.c .z { color: #bbb; font-weight: 400; }
+  .gt.nar .gx.c { font-size: 10px; }
+  .stick .lvr { width: 100%; display: flex; align-items: center; gap: 8px; } .stick .lvr .lvs { flex: 1; width: auto; text-align: left; }
+  .brs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; } .brs select { padding: 8px 6px; } .brs label.f { margin: 6px 0 4px; font-size: 12px; }
+  .helps { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; } .helps span { border: 1px solid var(--line); border-radius: 999px; padding: 4px 4px 4px 12px; font-size: 13px; }
+  .helps button { border: 0; background: #eee; border-radius: 50%; width: 26px; height: 26px; margin-left: 6px; cursor: pointer; }
   textarea.code { font-family: ui-monospace, Consolas, monospace; font-size: 12px; min-height: 120px; }
 </style>
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -274,7 +301,12 @@ const first = (n) => String(n || '').split(/\s+/)[0];
 function shortNames(list) { const by = {}; list.forEach(x => { const f = first(x.name); (by[f] = by[f] || new Set()).add(x.name); }); return n => { const s = by[first(n)]; return s && s.size > 1 ? String(n) : first(n); }; }
 function toMin(t) { const p = String(t).split(':'); return +p[0] * 60 + +p[1]; }
 function spanMin(s, e) { let a = toMin(s), b = toMin(e); if (b <= a) b += 1440; return b - a; }
-function defBreak(s, e) { const m = spanMin(s, e); return m > 480 ? 60 : m > 360 ? 45 : 0; }
+/** 新しく入れるシフトの休憩。シフト表ごとに作成者が決めた初期値を使う */
+function brRule() { return (S.boardData && S.boardData.breakRule) || { short: 0, mid: 45, long: 60 }; }
+function defBreak(s, e) { const m = spanMin(s, e), r = brRule(); return m > 480 ? r.long : m > 360 ? r.mid : r.short; }
+const BRS = [0, 15, 30, 45, 60, 75, 90, 120];
+const brOpts = (v, list, unit) => { const a = (list || BRS).slice(); if (a.indexOf(+v) < 0) a.push(+v); return a.sort((x, y) => x - y).map(x => `<option value="${x}" ${x === +v ? 'selected' : ''}>${unit ? unit + x : x + '分'}</option>`).join(''); };
+const isHelp = (c) => /^HELP-/.test(c);
 
 const API_URL = window.KINTAI_API_URL || '';
 function rawCall(fn, args) {
@@ -375,6 +407,49 @@ function bindPickers(fn) {
   $$('[data-b]').forEach(b => b.onclick = () => { S.st.board = b.dataset.b; fn(); });
 }
 
+/* ---------- シフトの表（公開後の画面とプレビューで共通）：月の表・日ごと ---------- */
+/** el の中に描く。o = { days, holidays, shifts, board, me, order }。order は名前の並び（なければ出てきた順） */
+function shiftPane(el, o) {
+  const cols = [], seen = {};
+  (o.order || []).concat(o.shifts).forEach(x => { if (!seen[x.code] && o.shifts.some(s => s.code === x.code)) { seen[x.code] = 1; cols.push({ code: x.code, name: x.name }); } });
+  const sn = shortNames(cols), holi = o.holidays || [];
+  const cls = (d) => { const c = wd(d); return c === 0 || holi.indexOf(d) >= 0 ? 'sun' : c === 6 ? 'sat' : ''; };
+  const lab = (d) => holi.indexOf(d) >= 0 ? dlabel(d).replace('）', '・祝）') : dlabel(d);
+  const n = new Date(), today = n.getFullYear() + '-' + ('0' + (n.getMonth() + 1)).slice(-2) + '-' + ('0' + n.getDate()).slice(-2);
+  if (o.days.indexOf(S.st.vday) < 0) S.st.vday = o.days.indexOf(today) >= 0 ? today : o.days[0];
+  const span = (s) => { const a = toMin(s.start); return [a, a + spanMin(s.start, s.end)]; };
+  const hp = '<span class="hp">ヘルプ</span>';
+  const month = () => `<div class="grid"><table><tr><th>日付</th>${cols.map(c => `<th>${h(sn(c.name))}${isHelp(c.code) ? '<br>' + hp : ''}</th>`).join('')}<th>人数</th></tr>
+    ${o.days.map(d => { const ds = o.shifts.filter(s => s.date === d);
+      return `<tr class="${cls(d)}"><td class="d"><button data-go="${d}">${lab(d)}</button></td>${cols.map(c => { const x = ds.filter(s => s.code === c.code); return `<td class="${c.code === o.me && x.length ? 'me' : ''}">${x.map(s => h(s.start + '-' + s.end)).join('<br>')}</td>`; }).join('')}<td>${new Set(ds.map(s => s.code)).size || ''}</td></tr>`; }).join('')}</table></div>
+    <p class="muted" style="margin:8px 0 0;font-size:12px">日付を押すと、その日の表示に切り替わります</p>`;
+  const day = () => {
+    const ds = o.shifts.filter(s => s.date === S.st.vday);
+    if (!ds.length) return '<p class="muted">この日のシフトはありません</p>';
+    // 目盛りは月の中でそろえる（日を切り替えても横の位置が変わらない）
+    const all = o.shifts.map(span), lo = Math.floor(Math.min(...all.map(x => x[0])) / 60), hi = Math.ceil(Math.max(...all.map(x => x[1])) / 60), len = hi - lo;
+    const hrs = Array.from({ length: len }, (_, i) => lo + i), nar = el.clientWidth < 600, step = nar ? Math.ceil(len / 5) : len > 9 ? 2 : 1;
+    const ppl = cols.filter(c => ds.some(s => s.code === c.code)).map(c => ({ c, ss: ds.filter(s => s.code === c.code) })).sort((a, b) => span(a.ss[0])[0] - span(b.ss[0])[0]);
+    const cnt = hrs.map(x => ppl.filter(p => p.ss.some(s => { const [a, b] = span(s); return Math.min(b, x * 60 + 60) - Math.max(a, x * 60) >= 30; })).length);
+    return `<p style="margin:0 0 8px"><b>${ppl.length}人</b>　<span class="muted">勤務時間の合計 ${hm(ds.reduce((t, s) => t + Math.max(0, spanMin(s.start, s.end) - (+s.breakMin || 0)), 0))}（休憩を除く）</span></p>
+      <div class="gt ${nar ? 'nar' : ''}"><div></div><div class="gx">${hrs.map((x, i) => `<span>${i % step || (nar && i > len - 3) ? '' : x + '時'}</span>`).join('')}</div>
+      ${ppl.map(p => `<div class="gn ${p.c.code === o.me ? 'me' : ''}"><b>${h(sn(p.c.name))}${isHelp(p.c.code) ? ' ' + hp : ''}</b>${p.ss.map(s => `<small>${h(s.start)}〜${h(s.end)}${+s.breakMin ? '<br>休憩' + +s.breakMin + '分' : ''}${s.acct && s.acct !== o.board ? '<br>' + h(s.acct) : ''}</small>`).join('')}</div>
+        <div class="gb" style="background-size:${100 / len}% 100%">${p.ss.map(s => { const [a, b] = span(s); return `<i class="${isHelp(p.c.code) ? 'h' : ''}" style="left:${(a - lo * 60) / len / 0.6}%;width:${(b - a) / len / 0.6}%"></i>`; }).join('')}</div>`).join('')}
+      <div class="gn"><b>人数</b></div><div class="gx c">${cnt.map(x => `<span class="${x ? '' : 'z'}">${x}</span>`).join('')}</div></div>
+      <p class="muted" style="margin:8px 0 0;font-size:12px">人数は、その1時間のうち30分以上いる人を数えています（休憩中の人も含みます）</p>`;
+  };
+  const draw = () => {
+    const dm = S.st.vmode === 'day', i = o.days.indexOf(S.st.vday);
+    el.innerHTML = `<div class="vsw"><button class="chip ${dm ? '' : 'on'}" data-vm="month">月の表</button><button class="chip ${dm ? 'on' : ''}" data-vm="day">日ごと</button>
+      ${dm ? `<div class="nav"><button data-mv="-1" aria-label="前の日" ${i ? '' : 'disabled'}>‹</button><select data-vd aria-label="日付">${o.days.map(d => `<option value="${d}" ${d === S.st.vday ? 'selected' : ''}>${lab(d)}</option>`).join('')}</select><button data-mv="1" aria-label="次の日" ${i < o.days.length - 1 ? '' : 'disabled'}>›</button></div>` : ''}</div>${dm ? day() : month()}`;
+    $$('[data-vm]', el).forEach(b => b.onclick = () => { S.st.vmode = b.dataset.vm; draw(); });
+    $$('[data-go]', el).forEach(b => b.onclick = () => { S.st.vday = b.dataset.go; S.st.vmode = 'day'; draw(); });
+    $$('[data-mv]', el).forEach(b => b.onclick = () => { S.st.vday = o.days[i + +b.dataset.mv]; draw(); });
+    const sel = $('[data-vd]', el); if (sel) sel.onchange = () => { S.st.vday = sel.value; draw(); };
+  };
+  draw();
+}
+
 /* ---------- シフトを見る ---------- */
 async function tabView() {
   const H = S.home;
@@ -388,15 +463,12 @@ async function tabView() {
   }
   const pub = d.state.status === '公開済';
   const mine = d.shifts.filter(s => s.code === H.me.code);
-  const cols = []; d.shifts.forEach(s => { if (!cols.some(c => c.code === s.code)) cols.push({ code: s.code, name: s.name }); });
-  const sn = shortNames(cols);
   $('#main').innerHTML = `<h2>シフト</h2>${pickers(boards)}
     ${!pub ? `<div class="card muted">${mlabel(d.month)}のシフトはまだ公開されていません。${H.editBoards.some(b => b.board === d.board) ? '（作成中の内容を表示しています）' : ''}</div>` :
       `<div class="card"><div class="muted">公開 ${h(d.state.publishedAt)}（第${d.state.version}版）</div>
       <h3>あなたのシフト（${mine.length}日）</h3>${mine.length ? `<ul class="tl">${mine.map(s => `<li><span>${dlabel(s.date)}</span><b>${h(s.start)}〜${h(s.end)}</b></li>`).join('')}</ul>` : '<p class="muted">この月のシフトはありません</p>'}</div>`}
-    ${d.shifts.length ? `<div class="card"><h3 style="margin-top:0">全体</h3><div class="grid"><table><tr><th>日付</th>${cols.map(c => `<th>${h(sn(c.name))}</th>`).join('')}</tr>
-      ${d.days.map(day => `<tr><td class="d">${dlabel(day)}</td>${cols.map(c => { const x = d.shifts.filter(s => s.date === day && s.code === c.code); return `<td class="${c.code === H.me.code && x.length ? 'me' : ''}">${x.map(s => h(s.start + '-' + s.end)).join('<br>')}</td>`; }).join('')}</tr>`).join('')}
-    </table></div></div>` : ''}`;
+    ${d.shifts.length ? '<div class="card"><h3 style="margin-top:0">全体</h3><div id="pane"></div></div>' : ''}`;
+  if (d.shifts.length) shiftPane($('#pane'), { days: d.days, holidays: d.holidays, shifts: d.shifts, board: d.board, me: H.me.code });
   bindPickers(tabView);
 }
 
@@ -467,7 +539,56 @@ async function tabMake() {
   if (boards.indexOf(S.st.board) < 0) S.st.board = boards[0];
   const d = await call('shiftBoard', { month: S.st.month, board: S.st.board });
   S.draft = d.shifts.map(s => Object.assign({}, s)); S.boardData = d; S.dirty = false;
+  S.helps = []; S.draft.forEach(s => { if (isHelp(s.code) && !S.helps.some(x => x.code === s.code)) S.helps.push({ code: s.code, name: s.name }); });
   drawMake();
+}
+/** この月のシフト表に並べる人（所属スタッフ＋ヘルプ） */
+const makeMembers = (d) => d.members.concat((S.helps || []).map(x => ({ code: x.code, name: x.name, help: true, hourly: false, depts: [d.board], submittedAt: '' })));
+/** 休憩の初期値とヘルプの設定（PC・スマホ共通） */
+function toolsHtml(d) {
+  const r = brRule();
+  return `<b>休憩の初期値</b><div class="muted" style="font-size:12px">シフトを新しく入れたときに、自動で入る休憩時間です</div>
+    <div class="brs">${[['short', '6時間まで', BRS], ['mid', '6時間を超える', [45, 60, 75, 90, 120]], ['long', '8時間を超える', [60, 75, 90, 120]]].map(([k, l, a]) => `<div><label class="f" for="br_${k}">${l}</label><select id="br_${k}" data-br="${k}">${brOpts(r[k], a)}</select></div>`).join('')}</div>
+    <button class="btn ghost sm" id="brall" style="margin-top:8px">入力済みのシフトにも当てはめる</button>
+    <div style="margin-top:16px;padding-top:14px;border-top:1px solid var(--line)"><b>ヘルプの人</b><div class="muted" style="font-size:12px">freeeや勤怠アプリに登録のない人も、名前だけでシフトに入れられます。人件費の見込みには含みません</div>
+    ${S.helps.length ? `<div class="helps">${S.helps.map(x => `<span>${h(x.name)}<button data-hd="${h(x.code)}" aria-label="${h(x.name)}を外す">×</button></span>`).join('')}</div>` : ''}
+    <button class="btn ghost sm" id="hadd" style="margin-top:8px">＋ ヘルプを追加</button></div>`;
+}
+/** ヘルプの名前を入力する。戻り値は追加した人（取り消しは null） */
+function askHelp(d) {
+  return new Promise((resolve) => {
+    const past = (d.helps || []).filter(x => !S.helps.some(y => y.code === x.code));
+    const el = document.createElement('div'); el.className = 'modal ed';
+    el.innerHTML = `<form class="sheet"><b style="font-size:16px">ヘルプを追加</b><label class="f" for="hn">名前</label><input type="text" id="hn" maxlength="20" autocomplete="off" required>
+      ${past.length ? `<div class="muted" style="margin:12px 0 6px">以前のヘルプから選ぶ</div><div class="chips">${past.map(x => `<button type="button" class="chip" data-hp="${h(x.code)}">${h(x.name)}</button>`).join('')}</div>` : ''}
+      <p class="muted" style="margin:12px 0 0;font-size:12px">名前は、公開するシフト表とSlackに投稿するPDFにも載ります。ほかの店のスタッフは、勤怠アプリの従業員設定でこの店を所属に加えると、人件費も計算されます。</p>
+      <div class="row" style="margin-top:16px;justify-content:flex-end"><button type="button" class="btn ghost sm" id="hc">キャンセル</button><button type="submit" class="btn sm">追加</button></div></form>`;
+    const done = (v) => { document.removeEventListener('keydown', esc); el.remove(); if (v) S.helps.push(v); resolve(v); };
+    const esc = (e) => { if (e.key === 'Escape') done(null); };
+    document.addEventListener('keydown', esc); document.body.appendChild(el);
+    el.onmousedown = (e) => { if (e.target === el) done(null); };
+    $('#hc', el).onclick = () => done(null);
+    $$('[data-hp]', el).forEach(b => b.onclick = () => { const x = past.find(y => y.code === b.dataset.hp); done({ code: x.code, name: x.name }); });
+    $('form', el).onsubmit = (e) => { e.preventDefault();
+      const name = $('#hn', el).value.replace(/\s+/g, ' ').trim(); if (!name) return;
+      if (makeMembers(d).some(m => m.name === name)) { toast('同じ名前の人がすでにいます', true); return; }
+      const old = past.find(x => x.name === name);
+      done(old ? { code: old.code, name } : { code: 'HELP-' + (Date.now().toString(36) + Math.random().toString(36).slice(2, 5)).toUpperCase().slice(-11), name }); };
+    $('#hn', el).focus();
+  });
+}
+/** 組みかけのシフト（未保存の変更も含む）を、公開後と同じ見た目で表示する */
+function openPreview(d) {
+  const el = document.createElement('div'); el.className = 'modal pv';
+  el.innerHTML = `<div class="sheet" role="dialog" aria-label="プレビュー"><div class="pvh"><div class="grow"><b>プレビュー</b>　${h(d.board)} ${mlabel(d.month)}<div class="muted" style="font-size:12px">${S.dirty ? '未保存の変更も含む、組みかけの内容です' : '保存済みの内容です'}。${d.state.status === '公開済' ? 'スタッフには、前回公開した版が見えています' : 'スタッフには見えていません'}</div></div><button class="btn ghost sm" id="pvx">閉じる</button></div><div id="pvb"></div></div>`;
+  const done = () => { document.removeEventListener('keydown', esc); el.remove(); };
+  const esc = (e) => { if (e.key === 'Escape') done(); };
+  document.addEventListener('keydown', esc); document.body.appendChild(el);
+  el.onmousedown = (e) => { if (e.target === el) done(); };
+  $('#pvx', el).onclick = done;
+  const list = S.draft.filter(s => s.start && s.end).sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : toMin(a.start) - toMin(b.start));
+  if (!list.length) $('#pvb', el).innerHTML = '<p class="muted">まだシフトが入っていません</p>';
+  else shiftPane($('#pvb', el), { days: d.days, holidays: d.money ? d.money.holidays : [], shifts: list, board: d.board, order: makeMembers(d) });
 }
 /* 組みながら見る人件費（事業所の平均時間単価による見込み。個人の金額は使わない） */
 const isHoli = (d, day) => !!(d.money && d.money.holidays.indexOf(day) >= 0);
@@ -484,7 +605,7 @@ function liveMoney(d) {
   const M = d.money, mem = {}, r = {}; d.members.forEach(m => mem[m.code] = m);
   d.depts.forEach(k => { const s = d.summary.find(x => x.dept === k) || {}; r[k] = { dept: k, budget: s.budget, unit: M.units[k], small: !!M.small[k], min: 0, cost: 0, day: {} }; });
   S.draft.forEach(s => {
-    const x = r[s.acct || d.board]; if (!x || !s.start || !s.end) return;
+    const x = r[s.acct || d.board]; if (!x || !s.start || !s.end || isHelp(s.code)) return;
     const min = Math.max(0, spanMin(s.start, s.end) - (+s.breakMin || 0));
     const add = (mem[s.code] || {}).hourly && dayCls(d, s.date) && M.bonusDepts.indexOf(x.dept) >= 0 ? min / 60 * M.bonus * (1 + M.welfare) : 0;
     x.min += min;
@@ -536,12 +657,12 @@ function wishGap(s, m, wishes) {
   return ws.some(w => { const x = toMin(w.start); return a >= x && b <= x + spanMin(w.start, w.end); }) ? '' : '希望外の時間';
 }
 function makePcHtml(d, mem, hours) {
-  const H = S.home, sub = d.members.filter(m => m.submittedAt).length;
+  const H = S.home, sub = d.members.filter(m => m.submittedAt).length, ppl = makeMembers(d);
   const cnt = {}; S.draft.forEach(s => { (cnt[s.code] = cnt[s.code] || new Set()).add(s.date); });
   const rows = d.days.map(day => {
     const ss = S.draft.map((s, i) => Object.assign({ i }, s)).filter(s => s.date === day);
     return `<tr class="${dayCls(d, day)}"><th class="dt">${dayLab(d, day)}</th><td class="ct">${new Set(ss.map(s => s.code)).size || ''}</td>${d.money ? `<td class="mn" data-dm="${day}"></td>` : ''}
-      ${d.members.map(m => {
+      ${ppl.map(m => {
         const mine = ss.filter(s => s.code === m.code), ws = d.wishes.filter(w => w.date === day && w.code === m.code);
         const inner = mine.length ? mine.map(s => { const g = wishGap(s, m, d.wishes);
           return `<button class="sh" data-ed="${s.i}">${h(s.start)}-${h(s.end)}${s.acct && s.acct !== d.board ? `<small>${h(s.acct)}</small>` : ''}${g ? `<small class="ng">${g}</small>` : ''}</button>`; }).join('')
@@ -552,13 +673,15 @@ function makePcHtml(d, mem, hours) {
   return `<div class="row"><h2>シフト作成</h2>${pickers(H.editBoards.map(b => b.board))}</div>
     <div class="lg"><span>点線の「希望」をクリック → そのままシフトに入る</span><span>紺色のシフトをクリック → 時間の変更・削除</span><span>空いているマスの「＋」→ 追加</span></div>
     <div class="pc"><div class="pcg" id="pcg"><table><thead><tr><th class="dt">日付</th><th class="ct">人数</th>${d.money ? '<th class="mn">人件費<small>/ 日割り予算</small></th>' : ''}
-      ${d.members.map(m => `<th>${h(m.name)}<small>${cnt[m.code] ? cnt[m.code].size + '日・' + hm(hours[m.code]) : '0日'}</small><small>${m.submittedAt ? '希望 提出済' : '希望 未提出'}</small></th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>
+      ${ppl.map(m => `<th>${h(m.name)}<small>${cnt[m.code] ? cnt[m.code].size + '日・' + hm(hours[m.code]) : '0日'}</small><small>${m.help ? 'ヘルプ' : m.submittedAt ? '希望 提出済' : '希望 未提出'}</small></th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>
     <div class="pc-side">
       <div class="card"><div>状態：<b>${d.state.status === '公開済' ? `公開済み（第${d.state.version}版）` : d.state.open ? '希望受付中' : '希望締切済み・作成中'}</b></div>
         <button class="btn ghost block sm" id="fillall" style="margin-top:10px">希望どおりに入れる（空いている所だけ）</button>
+        <button class="btn ghost block sm" id="prev" style="margin-top:8px">プレビュー</button>
         <button class="btn block" id="save" style="margin-top:8px">保存${S.dirty ? '（未保存あり）' : ''}</button>
         <button class="btn green block" id="pub" style="margin-top:8px">公開してSlackに投稿</button></div>
       <div class="card"><b>${mlabel(d.month)}の人件費</b><div style="margin-top:8px">${moneyCard(d)}</div></div>
+      <div class="card">${toolsHtml(d)}</div>
       <div class="card"><b>希望の提出 ${sub}/${d.members.length}人</b><label class="f">希望の締切日</label>
         <div class="row"><input type="date" id="dl" value="${h(d.state.deadline)}" style="width:auto"><button class="btn ghost sm" id="dlsave">変更</button></div></div>
     </div></div>`;
@@ -570,12 +693,11 @@ function editShift(d, mem, i, code, date) {
     const m = mem[code] || { depts: [], name: s ? s.name : '' }, ws = d.wishes.filter(w => w.date === date && w.code === code);
     const st = s ? s.start : S.st.lastStart || '10:00', en = s ? s.end : S.st.lastEnd || '18:00', br = s ? +s.breakMin : defBreak(st, en);
     const acct = s ? s.acct : m.depts.indexOf(d.board) >= 0 ? d.board : m.depts[0];
-    const brs = [0, 30, 45, 60, 90]; if (brs.indexOf(br) < 0) brs.push(br);
     const el = document.createElement('div'); el.className = 'modal ed';
     el.innerHTML = `<form class="sheet"><b style="font-size:16px">${h(m.name)}　${dayLab(d, date)}</b>
-      <p class="muted" style="margin:4px 0 0">${ws.length ? '希望：' + ws.map(w => h(w.start + '-' + w.end) + (w.note ? '（' + h(w.note) + '）' : '')).join('、') : m.submittedAt ? 'この日の希望は出ていません' : '希望は未提出です'}</p>
+      <p class="muted" style="margin:4px 0 0">${isHelp(code) ? 'ヘルプ（人件費の見込みには含みません）' : ws.length ? '希望：' + ws.map(w => h(w.start + '-' + w.end) + (w.note ? '（' + h(w.note) + '）' : '')).join('、') : m.submittedAt ? 'この日の希望は出ていません' : '希望は未提出です'}</p>
       <div class="tline"><div><label class="f">開始</label><input type="time" id="e1" value="${h(st)}" required></div><div><label class="f">終了</label><input type="time" id="e2" value="${h(en)}" required></div></div>
-      <label class="f">休憩</label><select id="e3">${brs.map(v => `<option value="${v}" ${v === br ? 'selected' : ''}>${v}分</option>`).join('')}</select>
+      <label class="f">休憩</label><select id="e3">${brOpts(br)}</select>
       ${m.depts.length > 1 ? `<label class="f">人件費の計上先</label><select id="e4">${m.depts.map(x => `<option ${x === acct ? 'selected' : ''}>${h(x)}</option>`).join('')}</select>` : ''}
       <div class="row" style="margin-top:16px">${s ? '<button type="button" class="btn red sm" id="edel">削除</button>' : ''}<span class="grow"></span>
         <button type="button" class="btn ghost sm" id="ecan">キャンセル</button><button type="submit" class="btn sm">決定</button></div></form>`;
@@ -583,7 +705,7 @@ function editShift(d, mem, i, code, date) {
     const esc = (e) => { if (e.key === 'Escape') done(false); };
     document.addEventListener('keydown', esc); document.body.appendChild(el);
     let brTouched = !!s; $('#e3', el).onchange = () => { brTouched = true; };
-    const auto = () => { if (!brTouched && $('#e1', el).value && $('#e2', el).value) $('#e3', el).value = defBreak($('#e1', el).value, $('#e2', el).value); };
+    const auto = () => { if (!brTouched && $('#e1', el).value && $('#e2', el).value) $('#e3', el).innerHTML = brOpts(defBreak($('#e1', el).value, $('#e2', el).value)); };
     $('#e1', el).onchange = auto; $('#e2', el).onchange = auto;
     el.onmousedown = (e) => { if (e.target === el) done(false); };
     $('#ecan', el).onclick = () => done(false);
@@ -601,8 +723,8 @@ function drawMake() {
   const pc = pcQuery.matches, old = $('#pcg'), pos = old ? [old.scrollTop, old.scrollLeft] : null;
   $('#main').classList.toggle('pcw', pc);
   const d = S.boardData, H = S.home;
-  const sn = shortNames(d.members.concat(d.wishes, S.draft));
-  const mem = {}; d.members.forEach(m => mem[m.code] = m);
+  const ppl = makeMembers(d), sn = shortNames(ppl.concat(d.wishes, S.draft));
+  const mem = {}; ppl.forEach(m => mem[m.code] = m);
   const sub = d.members.filter(m => m.submittedAt).length;
   const hours = {}; S.draft.forEach(s => { hours[s.code] = (hours[s.code] || 0) + spanMin(s.start, s.end) - (+s.breakMin || 0); });
   $('#main').innerHTML = pc ? makePcHtml(d, mem, hours) : `<h2>シフト作成</h2>${pickers(H.editBoards.map(b => b.board))}
@@ -611,18 +733,19 @@ function drawMake() {
       <h3>希望の提出状況（${sub}/${d.members.length}人）</h3>
       <div class="chips">${d.members.map(m => `<span class="badge ${m.submittedAt ? 'b-承認済' : ''}">${h(sn(m.name))} ${m.submittedAt ? '提出済' : '未提出'}${hours[m.code] ? '・' + hm(hours[m.code]) : ''}</span>`).join('')}</div></div>
     <div class="card"><h3 style="margin-top:0">${mlabel(d.month)}の人件費</h3>${moneyCard(d)}</div>
+    <div class="card">${toolsHtml(d)}</div>
     <div class="card"><div class="row"><button class="btn ghost sm" id="fillall">希望どおりに入れる（まだ入っていない人・日だけ）</button></div>
     ${d.days.map(day => {
       const ws = d.wishes.filter(w => w.date === day), ss = S.draft.map((s, i) => Object.assign({ i }, s)).filter(s => s.date === day);
       return `<div class="day ${dayCls(d, day)}"><div class="dh"><b>${dayLab(d, day)}</b><small>${ss.length}人</small><span class="dmn muted" data-dm="${day}"></span></div>
         ${ws.length ? `<div class="wchips">${ws.map(w => { const used = ss.some(s => s.code === w.code); return `<button class="wchip ${used ? 'used' : ''}" data-w="${h(w.code)}|${day}|${h(w.start)}|${h(w.end)}" ${used ? 'disabled' : ''}>希望 ${h(sn(w.name))} ${h(w.start)}-${h(w.end)}${w.note ? '・' + h(w.note) : ''}</button>`; }).join('')}</div>` : ''}
-        ${ss.map(s => { const m = mem[s.code] || { depts: [] }; return `<div class="srow" data-i="${s.i}"><span class="nm">${h(sn(s.name))}</span>
+        ${ss.map(s => { const m = mem[s.code] || { depts: [] }; return `<div class="srow" data-i="${s.i}"><span class="nm">${h(sn(s.name))}${isHelp(s.code) ? '<br><span class="hp">ヘルプ</span>' : ''}</span>
           <input type="time" data-f="start" value="${h(s.start)}"><input type="time" data-f="end" value="${h(s.end)}">
-          <select data-f="breakMin">${[0, 30, 45, 60, 90].map(v => `<option value="${v}" ${+s.breakMin === v ? 'selected' : ''}>休${v}</option>`).join('')}</select><button class="x" data-del>×</button>
+          <select data-f="breakMin" aria-label="休憩">${brOpts(s.breakMin, null, '休')}</select><button class="x" data-del>×</button>
           ${m.depts && m.depts.length > 1 ? `<span></span><select data-f="acct" class="acct">${m.depts.map(x => `<option value="${h(x)}" ${x === s.acct ? 'selected' : ''}>計上：${h(x)}</option>`).join('')}</select>` : ''}</div>`; }).join('')}
-        <div class="row" style="margin-top:6px"><select data-add="${day}" style="width:auto;padding:6px 8px;font-size:13px"><option value="">＋ 人を追加</option>${d.members.map(m => `<option value="${h(m.code)}">${h(m.name)}</option>`).join('')}</select></div></div>`;
+        <div class="row" style="margin-top:6px"><select data-add="${day}" style="width:auto;padding:6px 8px;font-size:13px"><option value="">＋ 人を追加</option>${ppl.map(m => `<option value="${h(m.code)}">${h(m.name)}${m.help ? '（ヘルプ）' : ''}</option>`).join('')}<option value="+help">ヘルプを追加…</option></select></div></div>`;
     }).join('')}</div>
-    <div class="stick">${d.money ? '<div class="lvs" id="lvs"></div>' : ''}<button class="btn ghost grow" id="save">保存${S.dirty ? '（未保存あり）' : ''}</button><button class="btn green grow" id="pub">公開してSlackに投稿</button></div>`;
+    <div class="stick"><div class="lvr"><div class="lvs" id="lvs"></div><button class="btn ghost sm" id="prev">プレビュー</button></div><button class="btn ghost grow" id="save">保存${S.dirty ? '（未保存あり）' : ''}</button><button class="btn green grow" id="pub">公開してSlackに投稿</button></div>`;
   bindPickers(async () => { if (S.dirty && !await ask('保存していない変更があります。破棄して移動しますか？', { ok: '移動する' })) return drawMake(); tabMake().catch(fail); });
   const mark = () => { S.dirty = true; const b = $('#save'); if (b) b.textContent = '保存（未保存あり）'; paintMoney(); };
   paintMoney();
@@ -634,7 +757,24 @@ function drawMake() {
   const add = (code, date, st, en) => { const m = mem[code]; if (!m) return; st = st || '10:00'; en = en || '18:00';
     S.draft.push({ date, code, name: m.name, start: st, end: en, breakMin: defBreak(st, en), acct: m.depts.indexOf(d.board) >= 0 ? d.board : m.depts[0] }); S.dirty = true; };
   $$('[data-w]').forEach(b => b.onclick = () => { const [c, dt, st, en] = b.dataset.w.split('|'); add(c, dt, st, en); drawMake(); });
-  $$('[data-add]').forEach(sel => sel.onchange = () => { if (!sel.value) return; add(sel.value, sel.dataset.add); drawMake(); });
+  $$('[data-add]').forEach(sel => sel.onchange = async () => { if (!sel.value) return;
+    if (sel.value === '+help') { sel.value = ''; const x = await askHelp(d); if (!x) return; mem[x.code] = makeMembers(d).find(m => m.code === x.code); add(x.code, sel.dataset.add); return drawMake(); }
+    add(sel.value, sel.dataset.add); drawMake(); });
+  $('#prev').onclick = () => openPreview(d);
+  $('#hadd').onclick = async () => { const x = await askHelp(d); if (x) { drawMake(); toast(x.name + 'さんを追加しました'); } };
+  $$('[data-hd]').forEach(b => b.onclick = async () => {
+    const c = b.dataset.hd, x = S.helps.find(y => y.code === c), n = S.draft.filter(s => s.code === c).length;
+    if (n && !await ask(`${x.name}さんをこの月から外します。入力済みの${n}件のシフトも消えます。`, { ok: '外す' })) return;
+    S.helps = S.helps.filter(y => y.code !== c); S.draft = S.draft.filter(s => s.code !== c); if (n) S.dirty = true; drawMake(); });
+  $$('[data-br]').forEach(sel => sel.onchange = async () => {
+    const rule = {}; $$('[data-br]').forEach(x => rule[x.dataset.br] = +x.value);
+    try { d.breakRule = await call('saveBreakRule', { board: d.board, rule }, true); toast('休憩の初期値を変えました。これから入れるシフトに使います'); }
+    catch (e) { const r = brRule(); $$('[data-br]').forEach(x => x.value = r[x.dataset.br]); fail(e); } });
+  $('#brall').onclick = async () => {
+    const hit = S.draft.filter(s => s.start && s.end && +s.breakMin !== defBreak(s.start, s.end));
+    if (!hit.length) { toast('変更が必要なシフトはありません'); return; }
+    if (!await ask(`入力済みのシフト${hit.length}件の休憩を、初期値に変えます。1件ずつ変えた休憩も上書きされます。`, { ok: '変える' })) return;
+    hit.forEach(s => { s.breakMin = defBreak(s.start, s.end); }); S.dirty = true; drawMake(); toast(hit.length + '件を変えました（保存してください）'); };
   if (pc) {
     if (pos) { $('#pcg').scrollTop = pos[0]; $('#pcg').scrollLeft = pos[1]; }
     const edit = async (i, code, date) => { if (await editShift(d, mem, i, code, date)) { S.dirty = true; drawMake(); } };
